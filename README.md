@@ -18,16 +18,46 @@ The generated [catalog](docs/CATALOG.md) lists every skill.
 
 Every skill is self-contained, so you can install one skill, one category, or a mix.
 
+### Full Linux SDK setup (recommended)
+
+```bash
+git clone https://github.com/TexasInstruments/ti-agentic-skills
+cd ti-agentic-skills
+./setup-linux-sdk.sh --workspace ~/my-workspace --sdk /path/to/sdk --mcp-mode auto
+cd ~/my-workspace && claude
+```
+
+This installs all 18 skills, writes the target profile, generates the knowledge base, and registers the docs MCP in one command.
+
+### Online installs (individual skills)
+
 ```bash
 # See what is available
 npx skills add TexasInstruments/ti-agentic-skills --list
 
-# One skill
-npx skills add TexasInstruments/ti-agentic-skills --skill ti-linux-<skill> -a claude-code
+# One skill (pass -a claude-code for Claude Code)
+npx skills add TexasInstruments/ti-agentic-skills --skill ti-linux-<skill> -a claude-code -y
 
 # Several skills
-npx skills add TexasInstruments/ti-agentic-skills --skill ti-linux-<a> --skill ti-linux-<b> -a claude-code
+npx skills add TexasInstruments/ti-agentic-skills --skill ti-linux-<a> --skill ti-linux-<b> -a claude-code -y
 ```
+
+**Important:** always pass `-a claude-code` for Claude Code. Without `-a`, the CLI asks which agents to use, and the default selection installs to `.agents/skills`, which Claude Code does not read.
+
+### Offline installs (from a checkout)
+
+```bash
+# All skills in a category
+./tools/install.sh --category ti-linux-sdk-skills
+
+# Selected skills
+./tools/install.sh --skill ti-linux-diagnostic --skill ti-linux-sdk-setup
+```
+
+This only copies skills. It does not set up the MCP, profile, or knowledge base.
+
+See [docs/install.md](docs/install.md) for all install routes, MCP modes, and agent-specific notes.
+
 
 Pass `-a claude-code` for Claude Code. Without `-a`, the CLI asks which agents to use, and the default
 selection installs to `.agents/skills`, which Claude Code does not read.

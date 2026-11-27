@@ -3,6 +3,7 @@
 # Copyright (c) 2026 Texas Instruments Incorporated
 # Offline/local installer: copy skills from a checkout into an agent skills directory.
 # For online installs prefer: npx skills add TexasInstruments/ti-agentic-skills --skill <name>
+# For full Linux SDK setup with MCP, profile and KB, use: ./setup-linux-sdk.sh
 set -euo pipefail
 
 usage() {
@@ -15,6 +16,8 @@ Usage: tools/install.sh [--category <category>] [--skill <name>]... [--dest <dir
   --list                 list available categories and skills, then exit
 
 Each skill is self-contained, so any selection installs cleanly.
+
+For full Linux SDK setup (skills + MCP + profile + KB), use ./setup-linux-sdk.sh instead.
 USAGE
 }
 
