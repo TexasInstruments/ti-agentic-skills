@@ -56,7 +56,7 @@ npx skills add TexasInstruments/ti-agentic-skills --skill ti-linux-<a> --skill t
 
 This only copies skills. It does not set up the MCP, profile, or knowledge base.
 
-See [docs/install.md](docs/install.md) for all install routes, MCP modes, and agent-specific notes.
+See [docs/install.md](docs/install.md) for all install routes and agent-specific notes.
 
 
 Pass `-a claude-code` for Claude Code. Without `-a`, the CLI asks which agents to use, and the default

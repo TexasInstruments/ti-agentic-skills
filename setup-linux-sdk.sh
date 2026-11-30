@@ -10,7 +10,7 @@ usage() {
   cat <<'USAGE'
 Usage: ./setup-linux-sdk.sh --workspace <dir> [options]
 
-  --workspace <dir>      Workspace to populate (default: .)
+  --workspace <dir>      Workspace to populate (required)
   --sdk <path>           SDK root (contains Rules.make); auto-detects from
                          TI_SDK_ROOT, PROCESSOR_SDK_LINUX, or repo parent
   --mcp <url>            Register a remote docs MCP at <url> instead of running it locally
