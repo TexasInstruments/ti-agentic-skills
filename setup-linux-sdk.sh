@@ -15,12 +15,12 @@ Usage: ./setup-linux-sdk.sh --workspace <dir> [options]
                          TI_SDK_ROOT, PROCESSOR_SDK_LINUX, or repo parent
   --mcp <url>            Register a remote docs MCP at <url> instead of running it locally
   --no-mcp               Skip MCP registration
-  --generate-kb          Generate knowledge base from SDK (default: on)
+  --no-kb                Skip knowledge base generation
   --force                Replace existing workspace files
   -h|--help              Show this help
 
 What it does:
-  1. Installs all 18 ti-linux-sdk-skills into <workspace>/.claude/skills
+  1. Installs every ti-linux-sdk-skills skill into <workspace>/.claude/skills
   2. Writes <workspace>/.claude/target-profile.yaml with sdk.root
   3. Generates knowledge base into <workspace>/.claude/target-platform/
   4. Registers ti-processor-sdk-docs MCP in <workspace>/.mcp.json
@@ -43,7 +43,7 @@ while [[ $# -gt 0 ]]; do
     --sdk) [[ $# -ge 2 ]] || { usage >&2; exit 2; }; sdk=$2; shift 2 ;;
     --mcp) [[ $# -ge 2 ]] || { usage >&2; exit 2; }; mcp_url=$2; shift 2 ;;
     --no-mcp) no_mcp=1; shift ;;
-    --generate-kb) generate_kb=1; shift ;;
+    --no-kb) generate_kb=0; shift ;;
     --force) force=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "setup-linux-sdk.sh: unknown argument: $1" >&2; usage >&2; exit 2 ;;
@@ -60,13 +60,15 @@ shared="$repo/shared/ti-linux-sdk-skills"
 # 1. Install skills
 echo "setup-linux-sdk.sh: installing skills to $workspace/.claude/skills"
 mkdir -p "$workspace/.claude/skills"
+installed=0
 for s in "$skills_src"/*/; do
   [[ -f "$s/SKILL.md" ]] || continue
   name=$(basename "$s")
   [[ $force -eq 1 ]] && rm -rf "$workspace/.claude/skills/$name"
   cp -r "$s" "$workspace/.claude/skills/$name"
+  installed=$((installed + 1))
 done
-echo "setup-linux-sdk.sh: installed 18 skills"
+echo "setup-linux-sdk.sh: installed $installed skills"
 
 # 2. Auto-detect SDK
 if [[ -z "$sdk" ]]; then
@@ -109,6 +111,14 @@ if [[ "$generate_kb" -eq 1 && -n "$sdk" ]]; then
 fi
 
 # 5. MCP registration
+json_str() {  # print $1 as a JSON string
+  local s=${1//\\/\\\\}
+  s=${s//\"/\\\"}
+  s=${s//$'\n'/\\n}
+  s=${s//$'\t'/\\t}
+  printf '"%s"' "$s"
+}
+
 write_mcp_json() {
   if [[ -e "$workspace/.mcp.json" && $force -ne 1 ]]; then
     echo "setup-linux-sdk.sh: $workspace/.mcp.json exists; left unchanged (use --force to replace)"
@@ -121,12 +131,13 @@ write_mcp_json() {
 register_mcp() {
   local server="$repo/mcp/processor-sdk-docs/server.py"
   if [[ -n "$mcp_url" ]]; then
-    write_mcp_json "$(printf '{\n  "mcpServers": {\n    "ti-processor-sdk-docs": {"type": "http", "url": "%s"}\n  }\n}' "$mcp_url")"
+    write_mcp_json "$(printf '{\n  "mcpServers": {\n    "ti-processor-sdk-docs": {"type": "http", "url": %s}\n  }\n}' "$(json_str "$mcp_url")")"
     return
   fi
   local cmd args
   if command -v uv >/dev/null 2>&1; then
-    cmd="uv"; args="\"run\", \"--no-project\", \"--with-requirements\", \"$(dirname "$server")/requirements.txt\", \"$server\""
+    cmd="uv"
+    args="\"run\", \"--no-project\", \"--with-requirements\", $(json_str "$(dirname "$server")/requirements.txt"), $(json_str "$server")"
   else
     local venv="${XDG_CACHE_HOME:-$HOME/.cache}/ti-agentic-skills/docs-mcp-venv"
     if [[ ! -x "$venv/bin/python" ]]; then
@@ -137,9 +148,10 @@ register_mcp() {
         return
       fi
     fi
-    cmd="$venv/bin/python"; args="\"$server\""
+    cmd="$venv/bin/python"
+    args="$(json_str "$server")"
   fi
-  write_mcp_json "$(printf '{\n  "mcpServers": {\n    "ti-processor-sdk-docs": {"command": "%s", "args": [%s]}\n  }\n}' "$cmd" "$args")"
+  write_mcp_json "$(printf '{\n  "mcpServers": {\n    "ti-processor-sdk-docs": {"command": %s, "args": [%s]}\n  }\n}' "$(json_str "$cmd")" "$args")"
 }
 
 if [[ $no_mcp -eq 1 ]]; then

@@ -4,11 +4,13 @@ on:
   pull_request:
     paths:
       - "mcp/**"
+      - "setup-linux-sdk.sh"
       - ".github/workflows/mcp.yml"
   push:
     branches: [master, main]
     paths:
       - "mcp/**"
+      - "setup-linux-sdk.sh"
       - ".github/workflows/mcp.yml"
   workflow_dispatch:
 concurrency:
@@ -18,7 +20,36 @@ permissions:
   contents: read
 jobs:
   docs-server:
-    name: Test processor-sdk-docs over stdio
+    name: Test processor-sdk-docs (${{ matrix.launcher }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        launcher: [pip, uv]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.10"
+      - name: Install dependencies (pip)
+        if: matrix.launcher == 'pip'
+        run: pip install -r mcp/processor-sdk-docs/requirements.txt
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+        if: matrix.launcher == 'uv'
+      - name: Initialize, list tools, search and read live docs (pip)
+        if: matrix.launcher == 'pip'
+        run: python3 mcp/processor-sdk-docs/tests/test_stdio.py
+      - name: Initialize, list tools, search and read live docs (uv)
+        if: matrix.launcher == 'uv'
+        run: >
+          python3 mcp/processor-sdk-docs/tests/test_stdio.py
+          uv run --no-project --with-requirements mcp/processor-sdk-docs/requirements.txt
+
+  setup-script:
+    name: Setup script writes a launchable .mcp.json
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -28,7 +59,14 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "3.10"
-      - name: Install dependencies
-        run: pip install -r mcp/processor-sdk-docs/requirements.txt
-      - name: Initialize, list tools, search and read live docs on software-dl
-        run: python3 mcp/processor-sdk-docs/tests/test_stdio.py
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+      - name: Run setup-linux-sdk.sh and launch the registered server
+        run: |
+          ws="$(mktemp -d)"
+          ./setup-linux-sdk.sh --workspace "$ws" --sdk /nonexistent
+          python3 - "$ws/.mcp.json" <<'PY'
+          import json, subprocess, sys
+          cfg = json.load(open(sys.argv[1]))["mcpServers"]["ti-processor-sdk-docs"]
+          launcher = [cfg["command"], *cfg["args"][:-1]]
+          sys.exit(subprocess.call([sys.executable, "mcp/processor-sdk-docs/tests/test_stdio.py", *launcher]))
+          PY

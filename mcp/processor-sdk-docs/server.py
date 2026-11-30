@@ -46,6 +46,7 @@ import argparse
 import asyncio
 import atexit
 import base64
+import contextlib
 import html as _html
 import json
 import math
@@ -370,7 +371,7 @@ async def _probe_ti_tool_id(device: str) -> str | None:
     )
 
     tool_id = next(
-        (p for p, r in zip(patterns, probe_results)
+        (p for p, r in zip(patterns, probe_results, strict=True)
          if not isinstance(r, Exception) and r.status_code == 200),
         None,
     )
@@ -493,10 +494,8 @@ _FTS_SCHEMA_CACHE:  dict[int, bool]                        = {}  # id(conn) -> h
 
 def _cleanup_fts_files() -> None:
     for path in list(_FTS_DB_FILES.values()):
-        try:
+        with contextlib.suppress(OSError):
             Path(path).unlink(missing_ok=True)
-        except OSError:
-            pass
 
 
 atexit.register(_cleanup_fts_files)
@@ -654,10 +653,8 @@ async def _ensure_fts_db(
             _FTS_SCHEMA_CACHE.pop(id(old_conn), None)
             old_conn.close()
             if old_file:
-                try:
+                with contextlib.suppress(OSError):
                     Path(old_file).unlink(missing_ok=True)
-                except OSError:
-                    pass
             _FTS_DB_LOCKS.pop(oldest, None)
 
         _FTS_DBS[key] = conn
@@ -1110,22 +1107,21 @@ async def ti_processor_sdk_docs_get_asset(
     # Fetch raw bytes
     try:
         asset_url = url.rstrip('/') + '/' + asset_path.lstrip('/')
-        async with _FETCH_SEMAPHORE:
-            async with _HTTP_CLIENT.stream("GET", asset_url, timeout=30) as r:
-                if r.status_code == 404:
-                    return f"Asset not found: {asset_path}"
-                r.raise_for_status()
-                cl = r.headers.get("content-length")
-                if cl and int(cl) > _MAX_ASSET_BYTES:
-                    return f"Asset too large: {cl} bytes (limit {_MAX_ASSET_BYTES})"
-                chunks: list[bytes] = []
-                size = 0
-                async for chunk in r.aiter_bytes(65536):
-                    size += len(chunk)
-                    if size > _MAX_ASSET_BYTES:
-                        return f"Asset too large: exceeds {_MAX_ASSET_BYTES} bytes"
-                    chunks.append(chunk)
-                data = b"".join(chunks)
+        async with _FETCH_SEMAPHORE, _HTTP_CLIENT.stream("GET", asset_url, timeout=30) as r:
+            if r.status_code == 404:
+                return f"Asset not found: {asset_path}"
+            r.raise_for_status()
+            cl = r.headers.get("content-length")
+            if cl and int(cl) > _MAX_ASSET_BYTES:
+                return f"Asset too large: {cl} bytes (limit {_MAX_ASSET_BYTES})"
+            chunks: list[bytes] = []
+            size = 0
+            async for chunk in r.aiter_bytes(65536):
+                size += len(chunk)
+                if size > _MAX_ASSET_BYTES:
+                    return f"Asset too large: exceeds {_MAX_ASSET_BYTES} bytes"
+                chunks.append(chunk)
+            data = b"".join(chunks)
     except Exception as e:
         return f"Failed to fetch asset: {str(e)}"
 
@@ -1192,8 +1188,8 @@ async def ti_processor_sdk_docs_list_assets(
     url = _docs_url(device, os, version, False, source)
 
     # Fetch raw HTML.
-    # _fetch_http_raw manages _FETCH_SEMAPHORE internally; local reads are sync.
-    # Do NOT wrap either call in an outer semaphore – that would double-acquire.
+    # _fetch_http_raw manages _FETCH_SEMAPHORE internally.
+    # Do NOT wrap the call in an outer semaphore – that would double-acquire.
     try:
         html = await _fetch_http_raw(url, path)
     except Exception as e:

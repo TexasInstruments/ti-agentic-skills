@@ -36,7 +36,7 @@ It creates:
 | `--sdk <path>` | SDK root with `Rules.make` | auto-detect from `TI_SDK_ROOT`, `PROCESSOR_SDK_LINUX`, or repo parent |
 | `--mcp <url>` | Register a remote docs MCP at this URL instead of running it locally | local stdio |
 | `--no-mcp` | Skip MCP registration | off |
-| `--generate-kb` | Generate knowledge base | on |
+| `--no-kb` | Skip knowledge base generation | off |
 | `--force` | Replace existing files | off |
 
 ### Docs MCP
