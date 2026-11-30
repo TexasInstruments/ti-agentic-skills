@@ -15,8 +15,9 @@ claude mcp add ti-processor-sdk-docs -- uv run --no-project --with-requirements 
 caches them, so there is nothing to install. Without `uv`:
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-claude mcp add ti-processor-sdk-docs -- .venv/bin/python /path/to/mcp/processor-sdk-docs/server.py
+python3 -m venv ~/.cache/ti-docs-mcp-venv
+~/.cache/ti-docs-mcp-venv/bin/pip install -r $D/requirements.txt
+claude mcp add ti-processor-sdk-docs -- ~/.cache/ti-docs-mcp-venv/bin/python $D/server.py
 ```
 
 `setup-linux-sdk.sh` does either of these for you and writes `.mcp.json`. For
@@ -80,16 +81,18 @@ loopback or put it behind an authenticating proxy.
 
 ## Security
 
-- Requests go only to `software-dl.ti.com`, `www.ti.com` (version lists), `texasinstruments.github.io` and `api.github.com` (catalog).
-- `device`, `os`, `version`, `source`, `path` and `query` are validated. `../` and unsafe characters are rejected, and queries over 500 characters are refused.
-- Memory is bounded: variants, pages and assets are evicted least-recently-used.
+- The server builds requests only for `software-dl.ti.com`, `www.ti.com` (version lists), `texasinstruments.github.io` and `api.github.com` (catalog).
+- `device`, `os`, `version`, `source`, `path` and `query` are validated. Absolute paths, `..` segments and unsafe characters are rejected, and queries over 500 characters are refused.
+- Memory is bounded: when a limit is reached, the oldest cached variant, page or asset is dropped first.
 
 ## Test
+
+From this directory:
 
 ```bash
 python3 tests/test_stdio.py                      # current Python, deps installed
 python3 tests/test_stdio.py uv run --no-project --with-requirements requirements.txt   # via uv
 ```
 
-Starts the server over stdio, lists the tools, and runs a live search and read
-against `software-dl.ti.com`.
+Starts the server over stdio, lists the tools, runs a live search and read
+against `software-dl.ti.com`, and checks that unsafe paths are rejected.

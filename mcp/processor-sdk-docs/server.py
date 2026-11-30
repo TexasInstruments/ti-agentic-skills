@@ -124,6 +124,8 @@ def _validate(
         norm = path.replace("\\", "/")
         if not _PATH_SAFE_RE.match(norm):
             return f"Invalid path {path!r}: only alphanumeric, '/', '_', '-', '.' allowed."
+        if ".." in norm.split("/"):
+            return f"Invalid path {path!r}: '..' segments are not allowed."
     if query is not None and len(query) > _MAX_QUERY_LEN:
         return f"Query too long: max {_MAX_QUERY_LEN} characters."
     return None

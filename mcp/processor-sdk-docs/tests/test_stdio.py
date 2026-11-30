@@ -69,6 +69,12 @@ def main() -> int:
         if len(page) < 500:
             raise SystemExit(f"read returned too little text: {page[:200]!r}")
         print(f"read OK: {len(page)} chars")
+
+        for bad in ("../index.html", "a/../../b.html", "/etc/passwd"):
+            out = call("ti_processor_sdk_docs_read", path=bad)
+            if not out.startswith("Invalid path"):
+                raise SystemExit(f"path {bad!r} was not rejected: {out[:120]!r}")
+        print("path validation OK")
     finally:
         p.kill()
     print("stdio test OK")
