@@ -13,8 +13,8 @@ Usage: ./setup-linux-sdk.sh --workspace <dir> [options]
   --workspace <dir>      Workspace to populate (default: .)
   --sdk <path>           SDK root (contains Rules.make); auto-detects from
                          TI_SDK_ROOT, PROCESSOR_SDK_LINUX, or repo parent
-  --mcp-mode <mode>      auto|docker|stdio|none (default: auto)
-  --mcp <url>            MCP HTTP endpoint (default: http://localhost:7471/mcp)
+  --mcp <url>            Register a remote docs MCP at <url> instead of running it locally
+  --no-mcp               Skip MCP registration
   --generate-kb          Generate knowledge base from SDK (default: on)
   --force                Replace existing workspace files
   -h|--help              Show this help
@@ -25,27 +25,24 @@ What it does:
   3. Generates knowledge base into <workspace>/.claude/target-platform/
   4. Registers ti-processor-sdk-docs MCP in <workspace>/.mcp.json
 
-MCP modes:
-  auto    Try HTTP, else build/run Docker, else stdio
-  docker  Build Docker image, start container, register HTTP endpoint
-  stdio   Register python3 server.py with TI_PROCESSOR_SDK_DOCS_ROOT
-  none    Skip MCP registration
+Docs MCP: runs locally over stdio, started by the agent on demand (no port, no Docker).
+  With uv installed it runs as `uv run server.py`; without uv a virtualenv is created
+  once in ~/.cache/ti-agentic-skills/docs-mcp-venv.
 
 Examples:
-  ./setup-linux-sdk.sh --workspace ~/ws --sdk /path/to/sdk --mcp-mode auto
-  ./setup-linux-sdk.sh --workspace ~/ws --mcp-mode docker
-  ./setup-linux-sdk.sh --workspace ~/ws --mcp-mode none --generate-kb
+  ./setup-linux-sdk.sh --workspace ~/ws --sdk /path/to/sdk
+  ./setup-linux-sdk.sh --workspace ~/ws --no-mcp
   ./setup-linux-sdk.sh --workspace ~/ws --force
 USAGE
 }
 
-workspace="" sdk="" mcp_mode="auto" mcp_url="http://localhost:7471/mcp" generate_kb=1 force=0
+workspace="" sdk="" mcp_url="" no_mcp=0 generate_kb=1 force=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --workspace) [[ $# -ge 2 ]] || { usage >&2; exit 2; }; workspace=$2; shift 2 ;;
     --sdk) [[ $# -ge 2 ]] || { usage >&2; exit 2; }; sdk=$2; shift 2 ;;
-    --mcp-mode) [[ $# -ge 2 ]] || { usage >&2; exit 2; }; mcp_mode=$2; shift 2 ;;
     --mcp) [[ $# -ge 2 ]] || { usage >&2; exit 2; }; mcp_url=$2; shift 2 ;;
+    --no-mcp) no_mcp=1; shift ;;
     --generate-kb) generate_kb=1; shift ;;
     --force) force=1; shift ;;
     -h|--help) usage; exit 0 ;;
@@ -112,87 +109,43 @@ if [[ "$generate_kb" -eq 1 && -n "$sdk" ]]; then
 fi
 
 # 5. MCP registration
-register_mcp() {
-  local url="$1" mode="$2"
-  case "$mode" in
-    none)
-      echo "setup-linux-sdk.sh: MCP registration skipped (--mcp-mode none)"
-      ;;
-    stdio)
-      local docs_root="${TI_PROCESSOR_SDK_DOCS_ROOT:-$repo/mcp/processor-sdk-docs}"
-      if [[ -e "$workspace/.mcp.json" && $force -ne 1 ]]; then
-        echo "setup-linux-sdk.sh: $workspace/.mcp.json exists; left unchanged"
-      else
-        printf '{\n  "mcpServers": {\n    "ti-processor-sdk-docs": {\n      "command": "python3",\n      "args": ["%s/server.py"],\n      "env": { "TI_PROCESSOR_SDK_DOCS_ROOT": "%s" }\n    }\n  }\n}\n' "$docs_root" "$docs_root" > "$workspace/.mcp.json"
-        echo "setup-linux-sdk.sh: wrote $workspace/.mcp.json (stdio mode, docs root: $docs_root)"
-        echo "setup-linux-sdk.sh: requires: pip3 install \"mcp>=2.0\" beautifulsoup4 httpx uvicorn snowballstemmer pydantic"
-      fi
-      ;;
-    docker)
-      if ! docker image inspect ti-processor-sdk-docs-mcp >/dev/null 2>&1; then
-        echo "setup-linux-sdk.sh: Docker image not found; building..."
-        if docker build -t ti-processor-sdk-docs-mcp "$repo/mcp/processor-sdk-docs/"; then
-          echo "setup-linux-sdk.sh: built ti-processor-sdk-docs-mcp"
-        else
-          echo "setup-linux-sdk.sh: ERROR: Docker build failed; falling back to stdio mode" >&2
-          register_mcp "$url" "stdio"
-          return
-        fi
-      fi
-      if ! docker ps --format '{{.Names}}' | grep -q '^ti-processor-sdk-docs-mcp$'; then
-        echo "setup-linux-sdk.sh: starting container..."
-        docker run -d --name ti-processor-sdk-docs-mcp -p 7471:7471 ti-processor-sdk-docs-mcp
-      fi
-      if [[ -e "$workspace/.mcp.json" && $force -ne 1 ]]; then
-        echo "setup-linux-sdk.sh: $workspace/.mcp.json exists; left unchanged"
-      else
-        printf '{\n  "mcpServers": {\n    "ti-processor-sdk-docs": {"type": "http", "url": "%s"}\n  }\n}\n' "$url" > "$workspace/.mcp.json"
-        echo "setup-linux-sdk.sh: wrote $workspace/.mcp.json (Docker HTTP mode)"
-      fi
-      ;;
-    auto|*)
-      if command -v curl >/dev/null 2>&1 && curl -sf -m 2 "$url" >/dev/null 2>&1; then
-        if [[ -e "$workspace/.mcp.json" && $force -ne 1 ]]; then
-          echo "setup-linux-sdk.sh: $workspace/.mcp.json exists; left unchanged"
-        else
-          printf '{\n  "mcpServers": {\n    "ti-processor-sdk-docs": {"type": "http", "url": "%s"}\n  }\n}\n' "$url" > "$workspace/.mcp.json"
-          echo "setup-linux-sdk.sh: wrote $workspace/.mcp.json (HTTP reachable)"
-        fi
-      elif command -v docker >/dev/null 2>&1 && docker image inspect ti-processor-sdk-docs-mcp >/dev/null 2>&1; then
-        echo "setup-linux-sdk.sh: HTTP not reachable, Docker image exists; starting container..."
-        docker run -d --name ti-processor-sdk-docs-mcp -p 7471:7471 ti-processor-sdk-docs-mcp 2>/dev/null || true
-        if [[ -e "$workspace/.mcp.json" && $force -ne 1 ]]; then
-          echo "setup-linux-sdk.sh: $workspace/.mcp.json exists; left unchanged"
-        else
-          printf '{\n  "mcpServers": {\n    "ti-processor-sdk-docs": {"type": "http", "url": "%s"}\n  }\n}\n' "$url" > "$workspace/.mcp.json"
-          echo "setup-linux-sdk.sh: wrote $workspace/.mcp.json (Docker HTTP mode)"
-        fi
-      elif command -v docker >/dev/null 2>&1; then
-        echo "setup-linux-sdk.sh: HTTP not reachable, Docker image missing; building..."
-        if docker build -t ti-processor-sdk-docs-mcp "$repo/mcp/processor-sdk-docs/"; then
-          docker run -d --name ti-processor-sdk-docs-mcp -p 7471:7471 ti-processor-sdk-docs-mcp
-          if [[ -e "$workspace/.mcp.json" && $force -ne 1 ]]; then
-            echo "setup-linux-sdk.sh: $workspace/.mcp.json exists; left unchanged"
-          else
-            printf '{\n  "mcpServers": {\n    "ti-processor-sdk-docs": {"type": "http", "url": "%s"}\n  }\n}\n' "$url" > "$workspace/.mcp.json"
-            echo "setup-linux-sdk.sh: wrote $workspace/.mcp.json (Docker HTTP mode, built image)"
-          fi
-        else
-          echo "setup-linux-sdk.sh: WARNING: Docker build failed; falling back to stdio mode" >&2
-          register_mcp "$url" "stdio"
-        fi
-      else
-        echo "setup-linux-sdk.sh: HTTP not reachable, Docker not available; falling back to stdio mode"
-        register_mcp "$url" "stdio"
-      fi
-      ;;
-  esac
+write_mcp_json() {
+  if [[ -e "$workspace/.mcp.json" && $force -ne 1 ]]; then
+    echo "setup-linux-sdk.sh: $workspace/.mcp.json exists; left unchanged (use --force to replace)"
+    return
+  fi
+  printf '%s\n' "$1" > "$workspace/.mcp.json"
+  echo "setup-linux-sdk.sh: wrote $workspace/.mcp.json"
 }
 
-if [[ "$mcp_mode" != "none" ]]; then
-  register_mcp "$mcp_url" "$mcp_mode"
+register_mcp() {
+  local server="$repo/mcp/processor-sdk-docs/server.py"
+  if [[ -n "$mcp_url" ]]; then
+    write_mcp_json "$(printf '{\n  "mcpServers": {\n    "ti-processor-sdk-docs": {"type": "http", "url": "%s"}\n  }\n}' "$mcp_url")"
+    return
+  fi
+  local cmd args
+  if command -v uv >/dev/null 2>&1; then
+    cmd="uv"; args="\"run\", \"$server\""
+  else
+    local venv="${XDG_CACHE_HOME:-$HOME/.cache}/ti-agentic-skills/docs-mcp-venv"
+    if [[ ! -x "$venv/bin/python" ]]; then
+      echo "setup-linux-sdk.sh: uv not found; creating virtualenv $venv"
+      if ! { python3 -m venv "$venv" && "$venv/bin/pip" install -q -r "$repo/mcp/processor-sdk-docs/requirements.txt"; }; then
+        rm -rf "$venv"
+        echo "setup-linux-sdk.sh: WARNING: could not install the docs MCP dependencies; install uv (https://docs.astral.sh/uv/) and rerun" >&2
+        return
+      fi
+    fi
+    cmd="$venv/bin/python"; args="\"$server\""
+  fi
+  write_mcp_json "$(printf '{\n  "mcpServers": {\n    "ti-processor-sdk-docs": {"command": "%s", "args": [%s]}\n  }\n}' "$cmd" "$args")"
+}
+
+if [[ $no_mcp -eq 1 ]]; then
+  echo "setup-linux-sdk.sh: MCP registration skipped (--no-mcp)"
 else
-  echo "setup-linux-sdk.sh: docs MCP not registered; run: claude mcp add --transport http ti-processor-sdk-docs http://localhost:7471/mcp"
+  register_mcp
 fi
 
 echo "setup-linux-sdk.sh: ready. Next: cd $workspace && claude, then ask to set up the TI SDK workspace"

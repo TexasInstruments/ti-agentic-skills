@@ -1,51 +1,46 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = [
+#   "mcp==2.3.0",
+#   "beautifulsoup4==4.15.0",
+#   "httpx==0.28.1",
+#   "uvicorn==0.54.0",
+#   "snowballstemmer==3.1.1",
+#   "pydantic==2.14.4",
+# ]
+# ///
 """TI Processor SDK Documentation MCP Server.
 
-Six tools:
-  ti_processor_sdk_docs_list_variants  — list all supported (device, OS) combos
-  ti_processor_sdk_docs_list_versions  — list available SDK versions for a device (from ti.com)
-  ti_processor_sdk_docs_search         — keyword search scoped to a specific variant
-  ti_processor_sdk_docs_read           — read a doc page as clean text
-  ti_processor_sdk_docs_list_assets — list all images/diagrams on a page with semantic context
-  ti_processor_sdk_docs_get_asset      — fetch an asset as base64-encoded bytes
+Search and read TI Processor SDK docs from software-dl.ti.com (versioned) or
+texasinstruments.github.io (latest master). Runs over stdio by default, so the
+agent starts it on demand: no port, no daemon, no container.
 
---- SOURCES ---
-software-dl (default):  https://software-dl.ti.com/...  versioned + latest symlinks
-github:                  https://texasinstruments.github.io/...  latest master only
+Tools:
+  ti_processor_sdk_docs_list_variants  - list supported (device, OS) combos
+  ti_processor_sdk_docs_list_versions  - list SDK versions for a device (from ti.com)
+  ti_processor_sdk_docs_search         - keyword search scoped to one variant
+  ti_processor_sdk_docs_read           - read a doc page as clean text
+  ti_processor_sdk_docs_list_assets    - list images/diagrams on a page with context
+  ti_processor_sdk_docs_get_asset      - fetch an asset as base64 bytes (max 2 MB)
 
---- MODES ---
-1. stdio (local dev / customer CLI):
-   python3 server.py
+Run:
+  uv run server.py             stdio (default)
+  python3 server.py            stdio, after: pip install -r requirements.txt
+  python3 server.py --http     streamable HTTP on 127.0.0.1:7471 (shared or hosted use)
 
-2. HTTP server (Docker / TI-hosted endpoint):
-   python3 server.py --http 7471
-   TI endpoint: https://software-dl.ti.com/processor-sdk-linux/mcp
-
---- ENV VARS ---
-TI_PROCESSOR_SDK_DEFAULT_DEVICE         default device (default: AM62X)
-TI_PROCESSOR_SDK_DEFAULT_OS             default OS (default: linux)
-TI_PROCESSOR_SDK_DEFAULT_RT             default rt flag (default: false)
-TI_PROCESSOR_SDK_MCP_PORT               HTTP server port (default: 7471)
-TI_PROCESSOR_SDK_MCP_HOST               HTTP bind address (default: 0.0.0.0)
-TI_PROCESSOR_SDK_DOC_CONFIGS            path to processor-sdk-doc configs/ dir
-                                        (auto-detected from adjacent repo; falls back to GitHub API)
-TI_PROCESSOR_SDK_CATALOG_TTL            catalog re-fetch interval in seconds (default: 86400)
-TI_PROCESSOR_SDK_MAX_INDEXES            max variants in memory before LRU eviction (default: 50)
-TI_PROCESSOR_SDK_MAX_CONCURRENT_FETCHES max simultaneous HTTP fetches (default: 10)
-TI_PROCESSOR_SDK_MAX_PAGES_PER_VARIANT  max cached pages per variant before LRU eviction (default: 200)
-TI_PROCESSOR_SDK_TOOL_ID_OVERRIDES      override ti.com download tool ID per device
-                                        format: DEVICE=TOOL_ID,DEVICE2=TOOL_ID2
-                                        example: AM62DX=PROCESSOR-SDK-LINUX-AM62DX
-TI_PROCESSOR_SDK_DOCS_LOCAL_ROOT        local nightly build root for staging/internal mode
-                                        structure: {root}/{device}-evm/{build_id}_{date}/processor-sdk-{os}-docs/
-                                        "latest" resolves to highest build ID
-TI_PROCESSOR_SDK_DOCS_HTTP_ROOT         HTTP-served nightly build root (autoindex must be enabled)
-                                        same structure as LOCAL_ROOT, served via HTTP
-GITHUB_TOKEN                            GitHub PAT (60/hr -> 5000/hr rate limit)
-
-Legacy single-variant (backward compat):
-TI_PROCESSOR_SDK_DOCS_URL               base URL -- locks tools to this URL
-TI_PROCESSOR_SDK_DOCS_ROOT              local path -- locks tools to this path
+Environment (all optional):
+  TI_PROCESSOR_SDK_DEFAULT_DEVICE         default device (AM62X)
+  TI_PROCESSOR_SDK_DEFAULT_OS             default OS (linux)
+  TI_PROCESSOR_SDK_DEFAULT_RT             default rt flag (false)
+  TI_PROCESSOR_SDK_MCP_HOST / _PORT       HTTP bind address / port (127.0.0.1 / 7471)
+  TI_PROCESSOR_SDK_CATALOG_TTL            catalog refresh seconds (86400)
+  TI_PROCESSOR_SDK_MAX_INDEXES            variants kept in memory (50)
+  TI_PROCESSOR_SDK_MAX_CONCURRENT_FETCHES simultaneous HTTP fetches (10)
+  TI_PROCESSOR_SDK_MAX_PAGES_PER_VARIANT  cached pages per variant (200)
+  TI_PROCESSOR_SDK_MAX_ASSETS_PER_VARIANT cached assets (200)
+  TI_PROCESSOR_SDK_MAX_ASSET_BYTES        get_asset size limit (2097152)
+  GITHUB_TOKEN                            raises GitHub API limit 60 -> 5000/hr
 """
 
 import logging
@@ -54,7 +49,7 @@ import sys
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(message)s",
-    handlers=[logging.StreamHandler(sys.stdout)],
+    handlers=[logging.StreamHandler(sys.stderr)],
 )
 logger = logging.getLogger("ti-sdk-mcp")
 
@@ -74,7 +69,7 @@ import time
 from collections import OrderedDict
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse, urljoin as _urljoin
+from urllib.parse import urljoin as _urljoin
 
 import httpx
 import snowballstemmer as _snowball
@@ -102,22 +97,6 @@ _MAX_QUERY_LEN      = 500
 _MAX_PATH_LEN       = 300
 _MAX_SEARCH_RESULTS = 20
 _MAX_SEARCH_TERMS   = 50
-
-_ALLOWED_URL_HOSTS = frozenset({"software-dl.ti.com", "texasinstruments.github.io"})
-
-
-def _check_url_host(url: str, var_name: str = "URL") -> None:
-    """Raise ValueError if url host is not on the TI allowlist (SSRF prevention)."""
-    parsed = urlparse(url)
-    if parsed.scheme not in ("http", "https"):
-        raise ValueError(f"{var_name} must use http or https, got {parsed.scheme!r}")
-    host = (parsed.hostname or "").lower()
-    if not (host in _ALLOWED_URL_HOSTS or host.endswith(".ti.com") or host == "ti.com"):
-        raise ValueError(
-            f"{var_name} host {host!r} not allowed. "
-            "Permitted: *.ti.com and texasinstruments.github.io."
-        )
-
 
 def _validate(
     device: str | None = None,
@@ -187,37 +166,6 @@ _OS_LATEST: dict[str, str] = {
 }
 
 
-def _parse_os_patterns() -> None:
-    """Populate OS URL maps from TI_PROCESSOR_SDK_OS_PATTERNS env var.
-
-    Format: os:prefix:version_suffix:latest_dir  (comma-separated entries)
-    Example: rtos:processor-sdk-rtos::latest,newos:processor-sdk-linux:_NewOS:latest_NewOS
-    """
-    raw = _os.environ.get("TI_PROCESSOR_SDK_OS_PATTERNS", "")
-    for entry in raw.split(","):
-        entry = entry.strip()
-        if not entry:
-            continue
-        parts = entry.split(":")
-        if len(parts) != 4:
-            logger.info(
-                f"Warning: TI_PROCESSOR_SDK_OS_PATTERNS entry {entry!r} invalid -- "
-                "expected os:prefix:version_suffix:latest_dir, skipping.\n"
-            )
-            continue
-        os_name, prefix, suffix, latest = parts
-        _OS_PREFIX[os_name] = prefix
-        _OS_SUFFIX[os_name] = suffix
-        _OS_LATEST[os_name] = latest
-        logger.info(
-            f"OS pattern override: {os_name} -> "
-            f"prefix={prefix!r} suffix={suffix!r} latest={latest!r}\n"
-        )
-
-
-_parse_os_patterns()
-
-
 # ---------------------------------------------------------------------------
 # Asset MIME types
 # ---------------------------------------------------------------------------
@@ -252,8 +200,7 @@ def _asset_category(path_str: str, mime: str) -> str:
 def _software_dl_url(device: str, os_type: str, version: str, rt: bool) -> str:
     if os_type not in _OS_PREFIX:
         logger.info(
-            f"Warning: unknown OS type '{os_type}' -- falling back to processor-sdk-linux. "
-            f"Set TI_PROCESSOR_SDK_OS_PATTERNS to add '{os_type}' without editing server.py.\n"
+            f"Warning: unknown OS type '{os_type}' -- falling back to processor-sdk-linux.\n"
         )
     base_prefix = _OS_PREFIX.get(os_type, "processor-sdk-linux")
     if rt and os_type == "linux":
@@ -279,241 +226,7 @@ def _make_url(device: str, os_type: str, version: str, rt: bool, source: str) ->
 
 
 # ---------------------------------------------------------------------------
-# Local docs root -- nightly build disk access (staging mode)
-#
-# Set TI_PROCESSOR_SDK_DOCS_LOCAL_ROOT to the nightly build root, e.g.:
-#   /datalocal/nightly_builds/nightly/smpusdk-docs-build/
-#
-# Structure: {root}/{device}-evm/{build_id}_{date}/processor-sdk-{os}-docs/
-# ---------------------------------------------------------------------------
-
-_LOCAL_DOCS_ROOT: Path | None = (
-    Path(_os.environ["TI_PROCESSOR_SDK_DOCS_LOCAL_ROOT"])
-    if "TI_PROCESSOR_SDK_DOCS_LOCAL_ROOT" in _os.environ else None
-)
-
-_KNOWN_OS_TYPES = ["linux", "debian", "buildroot", "android", "edgeai"]
-
-
-def _local_device_dir(device: str) -> str:
-    return device.lower() + "-evm"
-
-
-def _local_os_docs_dir(os_type: str) -> str:
-    return f"processor-sdk-{os_type}-docs"
-
-
-def _local_latest_docs(device_path: Path, os_type: str) -> Path | None:
-    """Return path to latest build's docs dir for given OS (highest build ID), or None."""
-    os_docs_name = _local_os_docs_dir(os_type)
-    candidates: list[tuple[int, Path]] = []
-    try:
-        for build_dir in device_path.iterdir():
-            if not build_dir.is_dir():
-                continue
-            docs_path = build_dir / os_docs_name
-            if not (docs_path / "searchindex.js").exists():
-                continue
-            try:
-                build_id = int(build_dir.name.split("_")[0])
-                candidates.append((build_id, docs_path))
-            except (ValueError, IndexError):
-                continue
-    except PermissionError:
-        return None
-    return max(candidates, key=lambda x: x[0])[1] if candidates else None
-
-
-def _local_versioned_docs(device_path: Path, os_type: str, version: str) -> Path | None:
-    """Return docs path for build dir whose name contains version as substring."""
-    os_docs_name = _local_os_docs_dir(os_type)
-    try:
-        for build_dir in sorted(device_path.iterdir()):
-            if version not in build_dir.name:
-                continue
-            docs_path = build_dir / os_docs_name
-            if (docs_path / "searchindex.js").exists():
-                return docs_path
-    except PermissionError:
-        return None
-    return None
-
-
-def _resolve_local_docs(device: str, os_type: str, version: str) -> Path | None:
-    if _LOCAL_DOCS_ROOT is None:
-        return None
-    device_path = _LOCAL_DOCS_ROOT / _local_device_dir(device)
-    if not device_path.is_dir():
-        return None
-    if version == "latest":
-        return _local_latest_docs(device_path, os_type)
-    return _local_versioned_docs(device_path, os_type, version)
-
-
-def _catalog_from_local_root(root: Path) -> list[dict[str, str]]:
-    """Discover (device, os) combos from nightly build root structure."""
-    result = []
-    try:
-        dirs = sorted(root.iterdir())
-    except PermissionError:
-        return result
-    for device_path in dirs:
-        if not device_path.is_dir() or not device_path.name.endswith("-evm"):
-            continue
-        device = device_path.name[:-4].upper()
-        for os_type in _KNOWN_OS_TYPES:
-            if _local_latest_docs(device_path, os_type) is not None:
-                result.append({"device": device, "os": os_type})
-    return result
-
-
-# ---------------------------------------------------------------------------
-# HTTP docs root -- nightly build HTTP access (autoindex mode)
-#
-# Set TI_PROCESSOR_SDK_DOCS_HTTP_ROOT to the HTTP-served nightly build root, e.g.:
-#   http://<host>/smpusdk-docs-build
-#
-# Structure (same as local root, served via HTTP with autoindex enabled):
-#   {root}/{device}-evm/{build_id}_{date}/processor-sdk-{os}-docs/
-# ---------------------------------------------------------------------------
-
-_HTTP_DOCS_ROOT: str | None = (
-    _os.environ.get("TI_PROCESSOR_SDK_DOCS_HTTP_ROOT", "").rstrip("/") or None
-)
-
-if _HTTP_DOCS_ROOT is not None:
-    try:
-        _check_url_host(_HTTP_DOCS_ROOT, "TI_PROCESSOR_SDK_DOCS_HTTP_ROOT")
-    except ValueError as _exc:
-        logger.info(f"ERROR: {_exc}\n")
-        sys.exit(1)
-
-_AUTOINDEX_HREF_RE = re.compile(r'href="([^"?/][^"]*?/)"')
-
-# Resolved HTTP docs URLs -- avoids repeated HEAD scans per tool call.
-# Keyed by (device, os_type, version). Invalidated on server restart.
-_HTTP_DOCS_CACHE:      dict[tuple, str | None] = {}
-_HTTP_DOCS_CACHE_LOCK  = asyncio.Lock()
-
-
-async def _http_list_dir(url: str) -> list[str]:
-    """Fetch autoindex page and return list of directory entry names."""
-    try:
-        async with _FETCH_SEMAPHORE:
-            r = await _HTTP_CLIENT.get(url.rstrip("/") + "/", timeout=15)
-        if r.status_code != 200:
-            return []
-        return _AUTOINDEX_HREF_RE.findall(r.text)
-    except httpx.RequestError:
-        return []
-
-
-async def _http_latest_build(root: str, device_evm: str, os_type: str) -> str | None:
-    """Return URL of latest (highest build ID) docs dir for device+os, or None."""
-    entries = await _http_list_dir(f"{root}/{device_evm}")
-    os_docs_name = _local_os_docs_dir(os_type)
-    candidates: list[tuple[int, str]] = []
-    for entry in entries:
-        name = entry.rstrip("/")
-        try:
-            build_id = int(name.split("_")[0])
-        except (ValueError, IndexError):
-            continue
-        candidates.append((build_id, name))
-    if not candidates:
-        return None
-    for _, build_name in sorted(candidates, reverse=True):
-        url = f"{root}/{device_evm}/{build_name}/{os_docs_name}"
-        try:
-            async with _FETCH_SEMAPHORE:
-                r = await _HTTP_CLIENT.head(f"{url}/searchindex.js", timeout=10)
-            if r.status_code == 200:
-                return url
-        except httpx.RequestError:
-            continue
-    return None
-
-
-async def _resolve_http_docs(device: str, os_type: str, version: str) -> str | None:
-    """Resolve HTTP docs base URL for (device, os_type, version). Cached for server lifetime."""
-    if _HTTP_DOCS_ROOT is None:
-        return None
-    cache_key = (device, os_type, version)
-    if cache_key in _HTTP_DOCS_CACHE:
-        return _HTTP_DOCS_CACHE[cache_key]
-    async with _HTTP_DOCS_CACHE_LOCK:
-        if cache_key in _HTTP_DOCS_CACHE:
-            return _HTTP_DOCS_CACHE[cache_key]
-        device_evm = _local_device_dir(device)
-        if version == "latest":
-            url = await _http_latest_build(_HTTP_DOCS_ROOT, device_evm, os_type)
-        else:
-            url = None
-            os_docs_name = _local_os_docs_dir(os_type)
-            entries = await _http_list_dir(f"{_HTTP_DOCS_ROOT}/{device_evm}")
-            for entry in sorted(entries):
-                name = entry.rstrip("/")
-                if version not in name:
-                    continue
-                candidate = f"{_HTTP_DOCS_ROOT}/{device_evm}/{name}/{os_docs_name}"
-                try:
-                    async with _FETCH_SEMAPHORE:
-                        r = await _HTTP_CLIENT.head(f"{candidate}/searchindex.js", timeout=10)
-                    if r.status_code == 200:
-                        url = candidate
-                        break
-                except httpx.RequestError:
-                    pass
-        _HTTP_DOCS_CACHE[cache_key] = url
-        return url
-
-
-async def _catalog_from_http_root(root: str) -> list[dict[str, str]]:
-    """Discover (device, os) combos by parsing autoindex at root URL."""
-    device_entries = await _http_list_dir(root)
-    device_entries = [e.rstrip("/") for e in device_entries if e.rstrip("/").endswith("-evm")]
-
-    async def _probe(device_evm: str, os_type: str) -> dict | None:
-        device = device_evm[:-4].upper()
-        url = await _http_latest_build(root, device_evm, os_type)
-        return {"device": device, "os": os_type} if url else None
-
-    found = await asyncio.gather(*[
-        _probe(d, o) for d in device_entries for o in _KNOWN_OS_TYPES
-    ])
-    return [f for f in found if f is not None]
-
-
-# ---------------------------------------------------------------------------
-# Legacy single-variant mode
-# ---------------------------------------------------------------------------
-
-_LEGACY_URL: str | None = (
-    _os.environ.get("TI_PROCESSOR_SDK_DOCS_URL", "").rstrip("/") or None
-)
-_LEGACY_ROOT: Path | None = (
-    Path(_os.environ["TI_PROCESSOR_SDK_DOCS_ROOT"])
-    if "TI_PROCESSOR_SDK_DOCS_ROOT" in _os.environ else None
-)
-
-if _LEGACY_URL is not None:
-    try:
-        _check_url_host(_LEGACY_URL, "TI_PROCESSOR_SDK_DOCS_URL")
-    except ValueError as _exc:
-        logger.info(f"ERROR: {_exc}\n")
-        sys.exit(1)
-
-_LEGACY_KEY = ("__legacy__", "__legacy__", "__legacy__", False, "__legacy__")
-
-
-def _is_legacy_mode() -> bool:
-    return _LEGACY_URL is not None or _LEGACY_ROOT is not None
-
-
-# ---------------------------------------------------------------------------
-# Catalog -- dynamically loaded from processor-sdk-doc configs/
-#
-# Source priority: TI_PROCESSOR_SDK_DOC_CONFIGS env var -> adjacent repo -> GitHub tree API
+# Catalog -- loaded from processor-sdk-doc configs/ via the GitHub tree API
 # ---------------------------------------------------------------------------
 
 _CATALOG: list[dict[str, str]] | None = None
@@ -523,33 +236,7 @@ _CATALOG_TTL: int  = int(_os.environ.get("TI_PROCESSOR_SDK_CATALOG_TTL", "86400"
 _GITHUB_TOKEN: str = _os.environ.get("GITHUB_TOKEN", "")
 
 
-def _find_local_configs() -> Path | None:
-    if cfg := _os.environ.get("TI_PROCESSOR_SDK_DOC_CONFIGS"):
-        return Path(cfg)
-    adj = Path(__file__).parent.parent.parent / "processor-sdk-doc" / "configs"
-    return adj if adj.is_dir() else None
-
-
-_LOCAL_CONFIGS: Path | None = _find_local_configs()
-
 _REQUIRED_FRAGMENTS = {"config.txt", "tags.py", "toc.txt"}
-
-
-def _catalog_from_local(configs: Path) -> list[dict[str, str]]:
-    result = []
-    for platform in sorted(configs.glob("*/")):
-        if not platform.is_dir():
-            continue
-        device = platform.stem
-        fragments: set[str] = set()
-        for frag in _REQUIRED_FRAGMENTS:
-            for f in platform.glob(f"{device}_*_{frag}"):
-                fragments.add(f.name)
-        os_names = {name.split("_")[1] for name in fragments}
-        for os_name in sorted(os_names):
-            if all(f"{device}_{os_name}_{frag}" in fragments for frag in _REQUIRED_FRAGMENTS):
-                result.append({"device": device, "os": os_name})
-    return result
 
 
 async def _catalog_from_github() -> list[dict[str, str]]:
@@ -568,7 +255,6 @@ async def _catalog_from_github() -> list[dict[str, str]]:
     if data.get("truncated"):
         logger.info(
             "Warning: GitHub tree response truncated -- catalog may be incomplete.\n"
-            "  Set TI_PROCESSOR_SDK_DOC_CONFIGS=/path/to/processor-sdk-doc/configs for complete catalog.\n"
         )
 
     found: dict[tuple[str, str], set[str]] = {}
@@ -605,18 +291,8 @@ async def _ensure_catalog() -> list[dict[str, str]]:
         now = time.monotonic()
         if _CATALOG is not None and (now - _CATALOG_LOADED_AT) < _CATALOG_TTL:
             return _CATALOG
-        if _LOCAL_DOCS_ROOT is not None:
-            _CATALOG = _catalog_from_local_root(_LOCAL_DOCS_ROOT)
-            logger.info(f"Catalog: {len(_CATALOG)} variants (local root {_LOCAL_DOCS_ROOT})\n")
-        elif _HTTP_DOCS_ROOT is not None:
-            _CATALOG = await _catalog_from_http_root(_HTTP_DOCS_ROOT)
-            logger.info(f"Catalog: {len(_CATALOG)} variants (HTTP root {_HTTP_DOCS_ROOT})\n")
-        elif _LOCAL_CONFIGS is not None:
-            _CATALOG = _catalog_from_local(_LOCAL_CONFIGS)
-            logger.info(f"Catalog: {len(_CATALOG)} variants (local configs {_LOCAL_CONFIGS})\n")
-        else:
-            _CATALOG = await _catalog_from_github()
-            logger.info(f"Catalog: {len(_CATALOG)} variants (GitHub)\n")
+        _CATALOG = await _catalog_from_github()
+        logger.info(f"Catalog: {len(_CATALOG)} variants (GitHub)\n")
         _CATALOG_LOADED_AT = time.monotonic()
         return _CATALOG
 
@@ -688,25 +364,8 @@ _TI_VERSION_GLOBAL_LOCK = asyncio.Lock()
 _TI_ITEMS_RE = re.compile(r'items="(\[.*?\])"', re.DOTALL)
 
 
-def _parse_tool_id_overrides() -> dict[str, str]:
-    """Parse TI_PROCESSOR_SDK_TOOL_ID_OVERRIDES into a device -> tool_id dict."""
-    overrides: dict[str, str] = {}
-    raw = _os.environ.get("TI_PROCESSOR_SDK_TOOL_ID_OVERRIDES", "")
-    for entry in raw.split(","):
-        entry = entry.strip()
-        if "=" in entry:
-            dev, tid = entry.split("=", 1)
-            overrides[dev.strip().upper()] = tid.strip()
-    return overrides
-
-
-_TI_TOOL_ID_OVERRIDES: dict[str, str] = _parse_tool_id_overrides()
-
-
 async def _probe_ti_tool_id(device: str) -> str | None:
     """Probe ti.com to find the download tool ID for device (cached after first hit)."""
-    if device in _TI_TOOL_ID_OVERRIDES:
-        return _TI_TOOL_ID_OVERRIDES[device]
     if device in _TI_TOOL_ID_CACHE:
         return _TI_TOOL_ID_CACHE[device]
 
@@ -829,7 +488,7 @@ _GLOBAL_LOCK   = asyncio.Lock()
 # Asset cache (LRU) for get_asset tool
 _ASSET_CACHE: OrderedDict[tuple, str] = OrderedDict()
 _ASSET_CACHE_MAX: int = int(_os.environ.get("TI_PROCESSOR_SDK_MAX_ASSETS_PER_VARIANT", "200"))
-_MAX_ASSET_BYTES: int = int(_os.environ.get("TI_PROCESSOR_SDK_MAX_ASSET_BYTES", str(20 * 1024 * 1024)))  # 20 MB download limit
+_MAX_ASSET_BYTES: int = int(_os.environ.get("TI_PROCESSOR_SDK_MAX_ASSET_BYTES", str(2 * 1024 * 1024)))  # 2 MB: base64 is returned inline to the agent
 
 _HTTP_CLIENT = httpx.AsyncClient(
     follow_redirects=True,
@@ -860,23 +519,8 @@ def _cache_key(device: str, os_type: str, version: str, rt: bool, source: str) -
     return (device, os_type, version, rt, "software-dl")
 
 
-async def _docs_location(
-    device: str, os_type: str, version: str, rt: bool, source: str
-) -> tuple[Path | None, str]:
-    """Return (local_root, base_url) for the given variant.
-
-    local_root is non-None when docs are on local disk; base_url is the HTTP base otherwise.
-    Handles legacy mode, local nightly root, HTTP nightly root, and standard URLs.
-    """
-    if _is_legacy_mode():
-        return (_LEGACY_ROOT, _LEGACY_URL or "")
-    if source == "software-dl":
-        local = _resolve_local_docs(device, os_type, version)
-        if local is not None:
-            return (local, "")
-        url = await _resolve_http_docs(device, os_type, version)
-        return (None, url or _make_url(device, os_type, version, rt, source))
-    return (None, _make_url(device, os_type, version, rt, source))
+def _docs_url(device: str, os_type: str, version: str, rt: bool, source: str) -> str:
+    return _make_url(device, os_type, version, rt, source)
 
 
 # ---------------------------------------------------------------------------
@@ -904,8 +548,7 @@ def _parse_index(raw: str) -> dict[str, Any]:
 async def _ensure_index(
     device: str, os_type: str, version: str, rt: bool, source: str
 ) -> dict[str, Any]:
-    legacy = _is_legacy_mode()
-    key = _LEGACY_KEY if legacy else _cache_key(device, os_type, version, rt, source)
+    key = _cache_key(device, os_type, version, rt, source)
 
     if key in _INDEX_ERRORS:
         raise VariantNotFoundError(_INDEX_ERRORS[key])
@@ -923,11 +566,7 @@ async def _ensure_index(
             return _INDEXES[key]
 
         try:
-            local, url = await _docs_location(device, os_type, version, rt, source)
-            if local is not None:
-                raw = (local / "searchindex.js").read_text(encoding="utf-8")
-            else:
-                raw = await _fetch_index_raw(url)
+            raw = await _fetch_index_raw(_docs_url(device, os_type, version, rt, source))
             idx = _parse_index(raw)
 
         except httpx.HTTPStatusError as exc:
@@ -961,16 +600,6 @@ async def _ensure_index(
         _INDEXES[key] = idx
         _PAGE_CACHES.setdefault(key, {})
         return idx
-
-
-# Pre-load in legacy local mode to fail fast on bad path
-if _LEGACY_ROOT is not None:
-    _si_path = _LEGACY_ROOT / "searchindex.js"
-    if not _si_path.exists():
-        logger.info(f"ERROR: searchindex.js not found at {_si_path}\n")
-        sys.exit(1)
-    _INDEXES[_LEGACY_KEY] = _parse_index(_si_path.read_text(encoding="utf-8"))
-    _PAGE_CACHES[_LEGACY_KEY] = {}
 
 
 # ---------------------------------------------------------------------------
@@ -1012,14 +641,7 @@ async def _ensure_fts_db(
         if key in _FTS_DBS:
             return _FTS_DBS[key]
 
-        local, url = await _docs_location(device, os_type, version, rt, source)
-        if local is not None:
-            db_file = local / "searchindex.db"
-            data = db_file.read_bytes() if db_file.exists() else None
-        elif url:
-            data = await _download_fts_db(url)
-        else:
-            data = None
+        data = await _download_fts_db(_docs_url(device, os_type, version, rt, source))
 
         if data is None:
             _FTS_DBS[key] = None
@@ -1127,18 +749,6 @@ async def _fetch_http(base_url: str, path: str) -> str:
         return f"Network error fetching {path}: {exc}"
 
 
-def _read_local_file(path: str, root: Path) -> str:
-    full = (root / path).resolve()
-    if not str(full).startswith(str(root.resolve())):
-        return "Error: path outside docs root"
-    if not full.exists():
-        return (
-            f"Page not found: {path}\n"
-            "Use ti_processor_sdk_docs_search to find valid paths."
-        )
-    return _html_to_text(full.read_text(encoding="utf-8", errors="replace"))
-
-
 # ---------------------------------------------------------------------------
 # Raw fetching (for asset listing)
 # ---------------------------------------------------------------------------
@@ -1161,29 +771,15 @@ async def _fetch_http_raw(base_url: str, path: str) -> str:
         return f"Network error fetching {path}: {exc}"
 
 
-def _read_local_file_raw(path: str, root: Path) -> str:
-    """Read a local file and return raw string (not cleaned)."""
-    full = (root / path).resolve()
-    if not str(full).startswith(str(root.resolve())):
-        return "Error: path outside docs root"
-    if not full.exists():
-        return (
-            f"Page not found: {path}\n"
-            "Use ti_processor_sdk_docs_search to find valid paths."
-        )
-    return full.read_text(encoding="utf-8", errors="replace")
-
-
 async def _fetch_page(
     path: str, device: str, os_type: str, version: str, rt: bool, source: str
 ) -> str:
-    key = _LEGACY_KEY if _is_legacy_mode() else _cache_key(device, os_type, version, rt, source)
+    key = _cache_key(device, os_type, version, rt, source)
     cache = _PAGE_CACHES.setdefault(key, {})
     if path in cache:
         return cache[path]
 
-    local, url = await _docs_location(device, os_type, version, rt, source)
-    text = _read_local_file(path, local) if local is not None else await _fetch_http(url, path)
+    text = await _fetch_http(_docs_url(device, os_type, version, rt, source), path)
 
     if len(cache) >= _MAX_PAGES_PER_VARIANT:
         del cache[next(iter(cache))]
@@ -1269,7 +865,7 @@ _DEFAULT_DEVICE = _os.environ.get("TI_PROCESSOR_SDK_DEFAULT_DEVICE", "AM62X")
 _DEFAULT_OS     = _os.environ.get("TI_PROCESSOR_SDK_DEFAULT_OS",     "linux")
 _DEFAULT_RT     = _os.environ.get("TI_PROCESSOR_SDK_DEFAULT_RT",     "").lower() in ("1", "true", "yes")
 _HTTP_PORT      = int(_os.environ.get("TI_PROCESSOR_SDK_MCP_PORT",   "7471"))
-_HTTP_HOST      = _os.environ.get("TI_PROCESSOR_SDK_MCP_HOST",       "0.0.0.0")  # noqa: S104 (container bind)
+_HTTP_HOST      = _os.environ.get("TI_PROCESSOR_SDK_MCP_HOST",       "127.0.0.1")
 
 mcp = MCPServer(
     "ti-processor-sdk-docs",
@@ -1286,17 +882,10 @@ mcp = MCPServer(
 
 
 @mcp.tool()
-async def health() -> str:
-    """Health check endpoint for orchestration."""
-    return "{\"status\": \"healthy\", \"service\": \"ti-processor-sdk-docs\"}"
-
-
-@mcp.tool()
 async def ti_processor_sdk_docs_list_variants() -> str:
     """List all supported (device, OS) combinations with their documentation URLs.
 
-    Catalog is auto-discovered from the processor-sdk-doc configs/ directory
-    (local repo if available, otherwise fetched from GitHub).
+    Catalog is auto-discovered from the processor-sdk-doc configs/ directory on GitHub.
 
     Returns:
         JSON array of {device, os, software_dl_url, github_pages_url} entries.
@@ -1395,7 +984,7 @@ async def ti_processor_sdk_docs_search(
     expanded_words = _expand_terms(base_words)
 
     # FTS5 BM25 (primary) -- falls back to Sphinx IDF if searchindex.db absent
-    key = _LEGACY_KEY if _is_legacy_mode() else _cache_key(device, os, version, rt, source)
+    key = _cache_key(device, os, version, rt, source)
     fts_conn = await _ensure_fts_db(key, device, os, version, rt, source)
     if fts_conn is not None:
         loop = asyncio.get_running_loop()
@@ -1521,8 +1110,7 @@ async def ti_processor_sdk_docs_get_asset(
         if ver_err:
             return ver_err
 
-    # Get location (local root or base URL)
-    local, url = await _docs_location(device, os, version, rt=False, source=source)
+    url = _docs_url(device, os, version, False, source)
 
     # Check asset cache
     cache_key = (device, os, version, source, asset_path)
@@ -1532,34 +1120,23 @@ async def ti_processor_sdk_docs_get_asset(
 
     # Fetch raw bytes
     try:
-        if local is not None:
-            asset_file = local / asset_path
-            if not asset_file.is_file():
-                return f"Asset not found: {asset_path}"
-            file_size = asset_file.stat().st_size
-            if file_size > _MAX_ASSET_BYTES:
-                return f"Asset too large: {file_size} bytes (limit {_MAX_ASSET_BYTES})"
-            data = asset_file.read_bytes()
-        elif url is not None:
-            asset_url = url.rstrip('/') + '/' + asset_path.lstrip('/')
-            async with _FETCH_SEMAPHORE:
-                async with _HTTP_CLIENT.stream("GET", asset_url, timeout=30) as r:
-                    if r.status_code == 404:
-                        return f"Asset not found: {asset_path}"
-                    r.raise_for_status()
-                    cl = r.headers.get("content-length")
-                    if cl and int(cl) > _MAX_ASSET_BYTES:
-                        return f"Asset too large: {cl} bytes (limit {_MAX_ASSET_BYTES})"
-                    chunks: list[bytes] = []
-                    size = 0
-                    async for chunk in r.aiter_bytes(65536):
-                        size += len(chunk)
-                        if size > _MAX_ASSET_BYTES:
-                            return f"Asset too large: exceeds {_MAX_ASSET_BYTES} bytes"
-                        chunks.append(chunk)
-                    data = b"".join(chunks)
-        else:
-            return "Variant not found"
+        asset_url = url.rstrip('/') + '/' + asset_path.lstrip('/')
+        async with _FETCH_SEMAPHORE:
+            async with _HTTP_CLIENT.stream("GET", asset_url, timeout=30) as r:
+                if r.status_code == 404:
+                    return f"Asset not found: {asset_path}"
+                r.raise_for_status()
+                cl = r.headers.get("content-length")
+                if cl and int(cl) > _MAX_ASSET_BYTES:
+                    return f"Asset too large: {cl} bytes (limit {_MAX_ASSET_BYTES})"
+                chunks: list[bytes] = []
+                size = 0
+                async for chunk in r.aiter_bytes(65536):
+                    size += len(chunk)
+                    if size > _MAX_ASSET_BYTES:
+                        return f"Asset too large: exceeds {_MAX_ASSET_BYTES} bytes"
+                    chunks.append(chunk)
+                data = b"".join(chunks)
     except Exception as e:
         return f"Failed to fetch asset: {str(e)}"
 
@@ -1623,19 +1200,13 @@ async def ti_processor_sdk_docs_list_assets(
         if ver_err:
             return ver_err
 
-    # Get location (local root or base URL)
-    local, url = await _docs_location(device, os, version, rt=False, source=source)
+    url = _docs_url(device, os, version, False, source)
 
     # Fetch raw HTML.
     # _fetch_http_raw manages _FETCH_SEMAPHORE internally; local reads are sync.
     # Do NOT wrap either call in an outer semaphore – that would double-acquire.
     try:
-        if local is not None:
-            html = _read_local_file_raw(path, local)
-        elif url is not None:
-            html = await _fetch_http_raw(url, path)
-        else:
-            return "Variant not found"
+        html = await _fetch_http_raw(url, path)
     except Exception as e:
         return f"Failed to fetch page: {str(e)}"
 
@@ -1681,21 +1252,15 @@ async def ti_processor_sdk_docs_list_assets(
             src = src.strip()
             # Resolve src relative to the documentation root
             try:
-                if local is not None:
-                    html_file = local / path
-                    asset_absolute = (html_file.parent / src).resolve()
-                    asset_relative = asset_absolute.relative_to(local)
-                    asset_path_str = str(asset_relative)
+                html_absolute = url.rstrip('/') + '/' + path.lstrip('/')
+                asset_absolute = _urljoin(html_absolute, src)
+                if asset_absolute.startswith(url):
+                    asset_path_str = asset_absolute[len(url):]
+                    if asset_path_str.startswith('/'):
+                        asset_path_str = asset_path_str[1:]
                 else:
-                    html_absolute = url.rstrip('/') + '/' + path.lstrip('/')
-                    asset_absolute = _urljoin(html_absolute, src)
-                    if asset_absolute.startswith(url):
-                        asset_path_str = asset_absolute[len(url):]
-                        if asset_path_str.startswith('/'):
-                            asset_path_str = asset_path_str[1:]
-                    else:
-                        skipped_assets += 1
-                        continue
+                    skipped_assets += 1
+                    continue
             except Exception:
                 skipped_assets += 1
                 continue

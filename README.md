@@ -23,7 +23,7 @@ Every skill is self-contained, so you can install one skill, one category, or a 
 ```bash
 git clone https://github.com/TexasInstruments/ti-agentic-skills
 cd ti-agentic-skills
-./setup-linux-sdk.sh --workspace ~/my-workspace --sdk /path/to/sdk --mcp-mode auto
+./setup-linux-sdk.sh --workspace ~/my-workspace --sdk /path/to/sdk
 cd ~/my-workspace && claude
 ```
 

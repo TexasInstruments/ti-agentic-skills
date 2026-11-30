@@ -2,7 +2,7 @@
 
 | Goal | Command |
 |---|---|
-| **Full Linux SDK setup** (skills + MCP + profile + KB) | `./setup-linux-sdk.sh --workspace ~/ws --sdk /path/to/sdk --mcp-mode auto` |
+| **Full Linux SDK setup** (skills + MCP + profile + KB) | `./setup-linux-sdk.sh --workspace ~/ws --sdk /path/to/sdk` |
 | List everything | `npx skills add TexasInstruments/ti-agentic-skills --list` |
 | One skill (online) | `npx skills add TexasInstruments/ti-agentic-skills --skill <name> -a claude-code -y` |
 | Selected skills (online) | repeat `--skill` |
@@ -18,7 +18,7 @@ The `setup-linux-sdk.sh` script at the repo root provides a one-command setup:
 ```bash
 git clone https://github.com/TexasInstruments/ti-agentic-skills
 cd ti-agentic-skills
-./setup-linux-sdk.sh --workspace ~/my-workspace --sdk /path/to/ti-processor-sdk-linux-<platform>-<version> --mcp-mode auto
+./setup-linux-sdk.sh --workspace ~/my-workspace --sdk /path/to/ti-processor-sdk-linux-<platform>-<version>
 cd ~/my-workspace && claude
 ```
 
@@ -34,16 +34,13 @@ It creates:
 |---|---|---|
 | `--workspace <dir>` | Workspace to populate | `.` |
 | `--sdk <path>` | SDK root with `Rules.make` | auto-detect from `TI_SDK_ROOT`, `PROCESSOR_SDK_LINUX`, or repo parent |
-| `--mcp-mode auto\|docker\|stdio\|none` | How to register the docs MCP | `auto` |
-| `--mcp <url>` | HTTP endpoint for Docker/auto mode | `http://localhost:7471/mcp` |
+| `--mcp <url>` | Register a remote docs MCP at this URL instead of running it locally | local stdio |
+| `--no-mcp` | Skip MCP registration | off |
 | `--generate-kb` | Generate knowledge base | on |
 | `--force` | Replace existing files | off |
 
-### MCP modes
-- `auto`: try HTTP, else build/run Docker, else stdio
-- `docker`: build image if needed, start container, HTTP endpoint
-- `stdio`: register `python3 server.py` with `TI_PROCESSOR_SDK_DOCS_ROOT`
-- `none`: skip MCP registration
+### Docs MCP
+The setup script registers the docs MCP in `<workspace>/.mcp.json` as a local stdio server. The agent starts it on demand, so there is no port and no container. It runs with `uv run` when `uv` is installed, and otherwise from a virtualenv the script creates once in `~/.cache/ti-agentic-skills/docs-mcp-venv`.
 
 ## tools/install.sh (generic, for partial installs)
 
@@ -55,17 +52,13 @@ It creates:
 
 This only copies skills. It does not set up MCP, profile or KB. Use `setup-linux-sdk.sh` for the full experience.
 
-## MCP server requirements
+## Docs MCP without the setup script
 
-The `ti-processor-sdk-docs` MCP server needs:
 ```bash
-pip3 install "mcp>=2.0" beautifulsoup4 httpx uvicorn snowballstemmer pydantic
+claude mcp add ti-processor-sdk-docs -- uv run /path/to/ti-agentic-skills/mcp/processor-sdk-docs/server.py
 ```
 
-Docker users need the image:
-```bash
-docker build -t ti-processor-sdk-docs-mcp mcp/processor-sdk-docs/
-```
+No `uv`? Run `pip install -r mcp/processor-sdk-docs/requirements.txt` and use `python3` in place of `uv run`. See [mcp/processor-sdk-docs/README.md](../mcp/processor-sdk-docs/README.md).
 
 ## Other agents
 
