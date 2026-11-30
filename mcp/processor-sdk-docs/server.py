@@ -1,15 +1,4 @@
 #!/usr/bin/env python3
-# /// script
-# requires-python = ">=3.10"
-# dependencies = [
-#   "mcp==2.3.0",
-#   "beautifulsoup4==4.15.0",
-#   "httpx==0.28.1",
-#   "uvicorn==0.54.0",
-#   "snowballstemmer==3.1.1",
-#   "pydantic==2.14.4",
-# ]
-# ///
 """TI Processor SDK Documentation MCP Server.
 
 Search and read TI Processor SDK docs from software-dl.ti.com (versioned) or
@@ -25,7 +14,7 @@ Tools:
   ti_processor_sdk_docs_get_asset      - fetch an asset as base64 bytes (max 2 MB)
 
 Run:
-  uv run server.py             stdio (default)
+  uv run --no-project --with-requirements requirements.txt server.py   stdio (default)
   python3 server.py            stdio, after: pip install -r requirements.txt
   python3 server.py --http     streamable HTTP on 127.0.0.1:7471 (shared or hosted use)
 

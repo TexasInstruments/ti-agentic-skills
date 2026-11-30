@@ -55,7 +55,8 @@ This only copies skills. It does not set up MCP, profile or KB. Use `setup-linux
 ## Docs MCP without the setup script
 
 ```bash
-claude mcp add ti-processor-sdk-docs -- uv run /path/to/ti-agentic-skills/mcp/processor-sdk-docs/server.py
+D=/path/to/ti-agentic-skills/mcp/processor-sdk-docs
+claude mcp add ti-processor-sdk-docs -- uv run --no-project --with-requirements $D/requirements.txt $D/server.py
 ```
 
 No `uv`? Run `pip install -r mcp/processor-sdk-docs/requirements.txt` and use `python3` in place of `uv run`. See [mcp/processor-sdk-docs/README.md](../mcp/processor-sdk-docs/README.md).

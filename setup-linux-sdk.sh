@@ -26,7 +26,7 @@ What it does:
   4. Registers ti-processor-sdk-docs MCP in <workspace>/.mcp.json
 
 Docs MCP: runs locally over stdio, started by the agent on demand (no port, no Docker).
-  With uv installed it runs as `uv run server.py`; without uv a virtualenv is created
+  With uv installed it runs through `uv run`; without uv a virtualenv is created
   once in ~/.cache/ti-agentic-skills/docs-mcp-venv.
 
 Examples:
@@ -126,7 +126,7 @@ register_mcp() {
   fi
   local cmd args
   if command -v uv >/dev/null 2>&1; then
-    cmd="uv"; args="\"run\", \"$server\""
+    cmd="uv"; args="\"run\", \"--no-project\", \"--with-requirements\", \"$(dirname "$server")/requirements.txt\", \"$server\""
   else
     local venv="${XDG_CACHE_HOME:-$HOME/.cache}/ti-agentic-skills/docs-mcp-venv"
     if [[ ! -x "$venv/bin/python" ]]; then

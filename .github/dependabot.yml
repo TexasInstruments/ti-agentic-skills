@@ -19,9 +19,3 @@ updates:
     groups:
       mcp-python-deps:
         patterns: ["*"]
-  - package-ecosystem: docker
-    directory: /mcp/processor-sdk-docs
-    schedule:
-      interval: monthly
-    commit-message:
-      prefix: "deps"

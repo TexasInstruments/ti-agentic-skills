@@ -7,11 +7,12 @@ starts it on demand, so there is no port, no daemon and no container.
 ## Set up
 
 ```bash
-claude mcp add ti-processor-sdk-docs -- uv run /path/to/ti-agentic-skills/mcp/processor-sdk-docs/server.py
+D=/path/to/ti-agentic-skills/mcp/processor-sdk-docs
+claude mcp add ti-processor-sdk-docs -- uv run --no-project --with-requirements $D/requirements.txt $D/server.py
 ```
 
-`uv` reads the dependencies from the header of `server.py` and caches them, so
-there is nothing to install. Without `uv`:
+`uv` installs the pinned dependencies from `requirements.txt` on first run and
+caches them, so there is nothing to install. Without `uv`:
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
@@ -87,7 +88,7 @@ loopback or put it behind an authenticating proxy.
 
 ```bash
 python3 tests/test_stdio.py                      # current Python, deps installed
-python3 tests/test_stdio.py uv run               # via uv
+python3 tests/test_stdio.py uv run --no-project --with-requirements requirements.txt   # via uv
 ```
 
 Starts the server over stdio, lists the tools, and runs a live search and read
