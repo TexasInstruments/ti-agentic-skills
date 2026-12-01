@@ -3,4 +3,4 @@ blank_issues_enabled: false
 contact_links:
   - name: Report a security vulnerability
     url: https://github.com/TexasInstruments/ti-agentic-skills/security/policy
-    about: Do not open a public issue. Follow SECURITY.md.
+    about: Do not open a public issue. Use GitHub private vulnerability reporting, or report to TI product security at https://www.ti.com/security.
