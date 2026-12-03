@@ -11,6 +11,7 @@ The project starts with **TI Processor SDK Linux for Sitara MPUs** and the **TI 
 - **Repository:** https://github.com/TexasInstruments/ti-agentic-skills
 - **Skill catalog:** [docs/CATALOG.md](docs/CATALOG.md)
 - **Installation guide:** [docs/install.md](docs/install.md)
+- **Linux SDK overview, use cases and demo:** [docs/linux-sdk-guide.md](docs/linux-sdk-guide.md)
 - **Contribution guide:** [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ---
