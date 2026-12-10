@@ -39,6 +39,7 @@
       "source": "./",
       "strict": false,
       "skills": [
+        "./skills/ti-zephyr-sdk-skills/ti-zephyr-board-facts",
         "./skills/ti-zephyr-sdk-skills/ti-zephyr-build",
         "./skills/ti-zephyr-sdk-skills/ti-zephyr-devicetree-pinctrl",
         "./skills/ti-zephyr-sdk-skills/ti-zephyr-flash",
