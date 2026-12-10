@@ -35,3 +35,5 @@ shared:
     - {src: zephyr_build.py, dest: scripts/zephyr_build.py}
     - {src: docs-usage.md, dest: references/docs-usage.md}
     - {src: ti-zephyr-env.sh, dest: scripts/ti-zephyr-env.sh}
+  ti-zephyr-footprint:
+    - {src: docs-usage.md, dest: references/docs-usage.md}

@@ -43,6 +43,7 @@
         "./skills/ti-zephyr-sdk-skills/ti-zephyr-build",
         "./skills/ti-zephyr-sdk-skills/ti-zephyr-devicetree-pinctrl",
         "./skills/ti-zephyr-sdk-skills/ti-zephyr-flash",
+        "./skills/ti-zephyr-sdk-skills/ti-zephyr-footprint",
         "./skills/ti-zephyr-sdk-skills/ti-zephyr-kconfig",
         "./skills/ti-zephyr-sdk-skills/ti-zephyr-new-app",
         "./skills/ti-zephyr-sdk-skills/ti-zephyr-sdk-quick-start",
