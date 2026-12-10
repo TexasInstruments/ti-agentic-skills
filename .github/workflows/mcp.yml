@@ -5,12 +5,18 @@ on:
     paths:
       - "mcp/**"
       - "setup-linux-sdk.sh"
+      - "setup-zephyr-sdk.sh"
+      - "skills/ti-zephyr-sdk-skills/**"
+      - "tools/test_setup_zephyr_sdk.sh"
       - ".github/workflows/mcp.yml"
   push:
     branches: [master, main]
     paths:
       - "mcp/**"
       - "setup-linux-sdk.sh"
+      - "setup-zephyr-sdk.sh"
+      - "skills/ti-zephyr-sdk-skills/**"
+      - "tools/test_setup_zephyr_sdk.sh"
       - ".github/workflows/mcp.yml"
   workflow_dispatch:
 concurrency:
@@ -70,3 +76,14 @@ jobs:
           launcher = [cfg["command"], *cfg["args"][:-1]]
           sys.exit(subprocess.call([sys.executable, "mcp/processor-sdk-docs/tests/test_stdio.py", *launcher]))
           PY
+
+  zephyr-setup-script:
+    name: Zephyr setup script (fresh workspace, rerun, --force)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run tools/test_setup_zephyr_sdk.sh
+        run: tools/test_setup_zephyr_sdk.sh
