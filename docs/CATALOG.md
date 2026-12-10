@@ -43,6 +43,7 @@ Skills for the TI Zephyr SDK on MSPM0, MSPM33, AM13 and AM62L: SDK setup, buildi
 | `ti-zephyr-fault-debug` | Explain a crash of a Zephyr app on a TI board (MSPM0, MSPM33, AM13) from the console - HARD FAULT, BUS FAULT, USAGE FAULT, MPU FAULT, k_oops, k_panic, ASSERT... |
 | `ti-zephyr-flash` | Flash or boot a built Zephyr application on a TI board - MSPM0, MSPM33 and AM13 LaunchPads with `west flash` over the on-board XDS110 (OpenOCD), and the AM62... |
 | `ti-zephyr-footprint` | Find what uses flash and RAM in a Zephyr build for a TI board (MSPM0, MSPM33, AM13, AM62L) and make it smaller. One script summarizes the build (memory regio... |
+| `ti-zephyr-from-driverlib` | Move a bare-metal MSPM0 or MSPM33 project that uses MSP DriverLib and SysConfig (a .syscfg file, ti_msp_dl_config.c/h, DL_* calls) to Zephyr. A script reads ... |
 | `ti-zephyr-kconfig` | Set and check Zephyr Kconfig options for a TI board (MSPM0, MSPM33, AM13, AM62L) - prj.conf, per-board .conf, config fragments and menuconfig/guiconfig - and... |
 | `ti-zephyr-new-app` | Create a new Zephyr application for a TI board (MSPM0, MSPM33, AM13, AM62L) outside the SDK tree, so SDK updates never overwrite it - CMakeLists.txt, prj.con... |
 | `ti-zephyr-sdk-quick-start` | Entry point and router for TI Zephyr SDK work on MSPM0, MSPM33, AM13 and AM62L. Gathers the few inputs every other skill needs (SDK or workspace path, board ... |
