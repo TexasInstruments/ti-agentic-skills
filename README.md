@@ -38,6 +38,7 @@ The initial release includes the following components.
 |---|---|---|
 | TI Linux SDK Agent Skills for Sitara MPUs | A collection of focused workflows for Processor SDK Linux development, from SDK setup and builds to board customization, deployment and diagnostics. | Available |
 | TI Processor SDK Documentation MCP | An MCP server that lets an AI agent discover supported documentation variants, search TI Processor SDK documentation, read pages and retrieve related assets. | Available |
+| TI Zephyr SDK Agent Skills for MSPM0, MSPM33, AM13 and AM62L | Workflows for the TI Zephyr SDK, from SDK setup and new applications to Kconfig, devicetree, building, flashing, the serial console and twister. | Preview |
 | Additional TI platform and software skills | New skill categories contributed by TI teams and the developer community. | Planned / evolving |
 
 ### 1. Linux SDK Agent Skills
@@ -76,6 +77,21 @@ The server currently supports documentation sources described in its own guide, 
 
 See [Processor SDK docs MCP documentation](mcp/processor-sdk-docs/README.md) for supported tools, configuration, environment variables and requirements.
 
+### 3. Zephyr SDK Agent Skills
+
+The `ti-zephyr-sdk-skills` category covers the TI Zephyr SDK on MSPM0, MSPM33, AM13 and AM62L, installed from ti.com or cloned from GitHub as a west workspace.
+
+The current catalog includes skills for:
+
+- SDK quick start and workspace setup
+- Creating an application outside the SDK
+- Kconfig options and devicetree / pinctrl overlays
+- Building, flashing (by probe serial when several boards are connected) and the serial console
+- Running twister build-only or on hardware
+- Generating a per-board knowledge base from a real build
+
+These skills need no MCP server: they read the docs shipped in the SDK or the published ti-zephyr docs. The category is a preview until all four families are verified on hardware; see the [catalog](docs/CATALOG.md) for its status.
+
 ---
 
 ## Get started
@@ -108,6 +124,22 @@ The setup script prepares the workspace with:
 Claude Code will ask you to approve the project MCP server when it is first used in the workspace.
 
 **Note:** This one-command setup is currently designed for Claude Code. For other agents, install skills using the Skills CLI and configure the MCP server using the MCP configuration mechanism supported by your agent.
+
+### Set up the Zephyr SDK environment
+
+Install the TI Zephyr SDK for your device from ti.com (for example into `~/ti/mspm0_zephyr_sdk_01_00_00_02`) and run its `setup_env.sh` once. Then:
+
+```bash
+./setup-zephyr-sdk.sh \
+  --workspace ~/my-zephyr-workspace \
+  --sdk ~/ti/mspm0_zephyr_sdk_01_00_00_02 \
+  --board lp_mspm0g3507
+
+cd ~/my-zephyr-workspace
+claude
+```
+
+The script installs the Zephyr SDK skills under `.claude/skills/`, writes a target profile with the SDK and board, and generates the board knowledge base under `.claude/ti-zephyr-facts/` (one build of the TI hello sample). `--sdk` also accepts a west workspace cloned from GitHub; without `--board` the knowledge base is skipped. A rerun keeps installed skills and the profile, including your edits; `--force` replaces them. Ask the agent to get started with the TI Zephyr SDK.
 
 ### Install individual skills or browse the catalog
 
@@ -278,7 +310,8 @@ The repository is organized by category so that teams can contribute and maintai
 - Skills use the open [Agent Skills specification](https://agentskills.io/specification).
 - Skills can be installed into compatible coding agents using the Skills CLI. Actual support depends on the agent and its implementation of the Agent Skills format.
 - MCP integrations require an agent that supports MCP and must be configured for that agent.
-- The full `setup-linux-sdk.sh` workflow currently targets Claude Code.
+- The full `setup-linux-sdk.sh` and `setup-zephyr-sdk.sh` workflows currently target Claude Code.
+- The Zephyr SDK skills need Linux, the SDK's Python venv (Python 3.12 or newer) and, for a west workspace cloned from GitHub, a TI OpenOCD build for AM13 and MSPM33.
 - The Processor SDK Documentation MCP requires Python 3.10 or newer and internet access to the TI documentation source described in its guide.
 
 See [Installation](docs/install.md) for current setup details and limitations.
