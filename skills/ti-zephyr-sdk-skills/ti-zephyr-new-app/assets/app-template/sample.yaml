@@ -1,0 +1,11 @@
+sample:
+  name: @NAME@
+  description: Application created from the ti-zephyr-new-app template.
+tests:
+  app.@NAME@:
+    harness: console
+    harness_config:
+      type: one_line
+      regex:
+        - "App started on (.*)"
+    platform_allow:
