@@ -46,7 +46,8 @@
         "./skills/ti-zephyr-sdk-skills/ti-zephyr-new-app",
         "./skills/ti-zephyr-sdk-skills/ti-zephyr-sdk-quick-start",
         "./skills/ti-zephyr-sdk-skills/ti-zephyr-sdk-setup",
-        "./skills/ti-zephyr-sdk-skills/ti-zephyr-serial-console"
+        "./skills/ti-zephyr-sdk-skills/ti-zephyr-serial-console",
+        "./skills/ti-zephyr-sdk-skills/ti-zephyr-twister"
       ]
     }
   ]
