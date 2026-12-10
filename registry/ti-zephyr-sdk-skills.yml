@@ -22,3 +22,5 @@ shared:
     - {src: ti-zephyr-env.sh, dest: scripts/ti-zephyr-env.sh}
   ti-zephyr-serial-console:
     - {src: docs-usage.md, dest: references/docs-usage.md}
+  ti-zephyr-new-app:
+    - {src: docs-usage.md, dest: references/docs-usage.md}
