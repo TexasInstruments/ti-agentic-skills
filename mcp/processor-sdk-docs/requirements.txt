@@ -1,6 +1,6 @@
 mcp==2.3.0
 beautifulsoup4==4.15.0
-httpx==0.28.1
-uvicorn==0.54.0
+httpx==0.29.0
+uvicorn==0.55.0
 snowballstemmer==3.1.1
 pydantic==2.14.4
