@@ -38,6 +38,7 @@ Skills for the TI Zephyr SDK on MSPM0, MSPM33, AM13 and AM62L: SDK setup, buildi
 |---|---|
 | `ti-zephyr-board-facts` | Generate or refresh the per-board knowledge base for a TI Zephyr board (MSPM0, MSPM33, AM13, AM62L) from the installed SDK - SoC and CPU, FPU, memories, cloc... |
 | `ti-zephyr-build` | Build a Zephyr application for a TI board (MSPM0, MSPM33, AM13, AM62L) with `west build` from the TI Zephyr SDK or a ti-zephyr west workspace - board target ... |
+| `ti-zephyr-custom-board` | Create a Zephyr board definition for the user's own hardware based on a TI MCU (MSPM0, MSPM33, AM13), starting from the matching TI LaunchPad. A script copie... |
 | `ti-zephyr-devicetree-pinctrl` | Enable, disable and re-pin peripherals of a TI board (MSPM0, MSPM33, AM13, AM62L) with a devicetree overlay - set status = "okay", choose pins with pinctrl-0... |
 | `ti-zephyr-fault-debug` | Explain a crash of a Zephyr app on a TI board (MSPM0, MSPM33, AM13) from the console - HARD FAULT, BUS FAULT, USAGE FAULT, MPU FAULT, k_oops, k_panic, ASSERT... |
 | `ti-zephyr-flash` | Flash or boot a built Zephyr application on a TI board - MSPM0, MSPM33 and AM13 LaunchPads with `west flash` over the on-board XDS110 (OpenOCD), and the AM62... |
