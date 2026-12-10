@@ -28,3 +28,13 @@ Skills for the TI Processor SDK Linux on Sitara MPUs: SDK setup, kernel and U-Bo
 | `ti-linux-yocto-build` | Set up and run the TI Processor SDK Yocto (Arago / OpenEmbedded) build on a Linux host with oe-layersetup and bitbake: check host prerequisites, pick the lay... |
 | `ti-linux-yocto-custom-dt` | Carry a custom device tree or overlay from the Processor SDK kernel tree into a Yocto (Arago/oe-layersetup) image build of the same SDK. Use after the DTS wo... |
 
+## Zephyr SDK
+
+`ti-zephyr-sdk-skills` - status: planned - license: BSD-3-Clause
+
+Skills for the TI Zephyr SDK on MSPM0, MSPM33, AM13 and AM62L: SDK setup, building, flashing and the serial console, from the ti.com installer or a west workspace cloned from GitHub.
+
+| Skill | Description |
+|---|---|
+| `ti-zephyr-sdk-quick-start` | Entry point and router for TI Zephyr SDK work on MSPM0, MSPM33, AM13 and AM62L. Gathers the few inputs every other skill needs (SDK or workspace path, board ... |
+

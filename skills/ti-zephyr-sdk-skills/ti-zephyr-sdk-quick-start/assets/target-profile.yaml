@@ -1,0 +1,18 @@
+# Target profile: user-chosen values only.
+# Workspace facts (install type, SoC family, SDK and Zephyr version, toolchain, OpenOCD) are NOT
+# stored here; scripts/ti-zephyr-env.sh reads them from the workspace on disk.
+sdk:
+  root: /path/to/<soc>_zephyr_sdk_<version>   # REQUIRED: SDK install dir or west workspace root
+board:
+  target: ""        # REQUIRED to build: west board target, e.g. lp_mspm0g3507, lp_mspm33c321a,
+                    #   lp_am13e230, am62l_evm/am62l3/a53
+  probe_serial: ""  # OPTIONAL: debug probe serial, only needed with more than one board connected
+  serial:
+    port: ""        # OPTIONAL: console device, e.g. /dev/serial/by-id/usb-Texas_Instruments_XDS110_...-if00
+    baud: 115200    # OPTIONAL: default 115200 (8N1)
+    program: ""     # OPTIONAL: picocom, minicom, screen
+  boot_medium: ""   # AM62L only: sd | uboot  (direct SD boot or U-Boot fatload)
+app:
+  path: ""          # OPTIONAL: application folder, default the TI hello sample
+                    #   (ti-zephyr/samples/hello_world in SDK 01.00.00.02, hello_ti on next)
+  build_dir: build  # OPTIONAL: west build directory

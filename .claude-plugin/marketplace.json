@@ -32,6 +32,15 @@
         "./skills/ti-linux-sdk-skills/ti-linux-yocto-build",
         "./skills/ti-linux-sdk-skills/ti-linux-yocto-custom-dt"
       ]
+    },
+    {
+      "name": "ti-zephyr-sdk-skills",
+      "description": "Skills for the TI Zephyr SDK on MSPM0, MSPM33, AM13 and AM62L: SDK setup, building, flashing and the serial console, from the ti.com installer or a west workspace cloned from GitHub.",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./skills/ti-zephyr-sdk-skills/ti-zephyr-sdk-quick-start"
+      ]
     }
   ]
 }
