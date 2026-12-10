@@ -17,3 +17,6 @@ shared:
   ti-zephyr-build:
     - {src: docs-usage.md, dest: references/docs-usage.md}
     - {src: ti-zephyr-env.sh, dest: scripts/ti-zephyr-env.sh}
+  ti-zephyr-flash:
+    - {src: docs-usage.md, dest: references/docs-usage.md}
+    - {src: ti-zephyr-env.sh, dest: scripts/ti-zephyr-env.sh}
