@@ -24,3 +24,5 @@ shared:
     - {src: docs-usage.md, dest: references/docs-usage.md}
   ti-zephyr-new-app:
     - {src: docs-usage.md, dest: references/docs-usage.md}
+  ti-zephyr-kconfig:
+    - {src: docs-usage.md, dest: references/docs-usage.md}
