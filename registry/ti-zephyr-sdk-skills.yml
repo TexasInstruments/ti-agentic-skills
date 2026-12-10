@@ -26,3 +26,5 @@ shared:
     - {src: docs-usage.md, dest: references/docs-usage.md}
   ti-zephyr-kconfig:
     - {src: docs-usage.md, dest: references/docs-usage.md}
+  ti-zephyr-devicetree-pinctrl:
+    - {src: docs-usage.md, dest: references/docs-usage.md}
