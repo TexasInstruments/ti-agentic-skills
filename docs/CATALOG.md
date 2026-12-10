@@ -37,4 +37,5 @@ Skills for the TI Zephyr SDK on MSPM0, MSPM33, AM13 and AM62L: SDK setup, buildi
 | Skill | Description |
 |---|---|
 | `ti-zephyr-sdk-quick-start` | Entry point and router for TI Zephyr SDK work on MSPM0, MSPM33, AM13 and AM62L. Gathers the few inputs every other skill needs (SDK or workspace path, board ... |
+| `ti-zephyr-sdk-setup` | Install or locate the TI Zephyr SDK for MSPM0, MSPM33, AM13 or AM62L and get a shell that can build. Covers the ti.com installer (.run, then `source setup_en... |
 
