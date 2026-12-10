@@ -3,6 +3,8 @@
 # Key: a path prefix (applies recursively). Value: a list of GitHub usernames.
 # Add your area below in a PR. Keep entries sorted by path.
 components:
+  mcp/zephyr-sdk-docs:
+    - venkatesan-krishnamoorthy
   skills/ti-linux-sdk-skills/ti-linux-yocto-build:
     - jeevantelukula
   skills/ti-linux-sdk-skills/ti-linux-yocto-custom-dt:

@@ -38,6 +38,7 @@ The initial release includes the following components.
 |---|---|---|
 | TI Linux SDK Agent Skills for Sitara MPUs | A collection of focused workflows for Processor SDK Linux development, from SDK setup and builds to board customization, deployment and diagnostics. | Available |
 | TI Processor SDK Documentation MCP | An MCP server that lets an AI agent discover supported documentation variants, search TI Processor SDK documentation, read pages and retrieve related assets. | Available |
+| TI Zephyr SDK Documentation MCP | An MCP server that searches and reads the TI Zephyr SDK docs (MSPM0, MSPM33, AM13, AM62L) and the Zephyr project docs, and looks up Kconfig options and C API declarations. See [mcp/zephyr-sdk-docs](mcp/zephyr-sdk-docs/README.md). | Preview |
 | TI Zephyr SDK Agent Skills for MSPM0, MSPM33, AM13 and AM62L | Workflows for the TI Zephyr SDK, from SDK setup and new applications to Kconfig, devicetree, building, flashing, the serial console and twister. | Preview |
 | Additional TI platform and software skills | New skill categories contributed by TI teams and the developer community. | Planned / evolving |
 
