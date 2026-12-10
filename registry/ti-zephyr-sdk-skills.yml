@@ -1,0 +1,12 @@
+name: Zephyr SDK
+category: ti-zephyr-sdk-skills
+description: >
+  Skills for the TI Zephyr SDK on MSPM0, MSPM33, AM13 and AM62L: SDK setup, building, flashing
+  and the serial console, from the ti.com installer or a west workspace cloned from GitHub.
+status: planned
+license: BSD-3-Clause
+shared:
+  ti-zephyr-sdk-quick-start:
+    - {src: docs-usage.md, dest: references/docs-usage.md}
+    - {src: ti-zephyr-env.sh, dest: scripts/ti-zephyr-env.sh}
+    - {src: target-profile.yaml, dest: assets/target-profile.yaml}

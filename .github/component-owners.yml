@@ -7,3 +7,5 @@ components:
     - jeevantelukula
   skills/ti-linux-sdk-skills/ti-linux-yocto-custom-dt:
     - jeevantelukula
+  skills/ti-zephyr-sdk-skills:
+    - venkatesan-krishnamoorthy
