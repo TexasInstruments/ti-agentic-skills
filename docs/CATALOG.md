@@ -40,4 +40,5 @@ Skills for the TI Zephyr SDK on MSPM0, MSPM33, AM13 and AM62L: SDK setup, buildi
 | `ti-zephyr-flash` | Flash or boot a built Zephyr application on a TI board - MSPM0, MSPM33 and AM13 LaunchPads with `west flash` over the on-board XDS110 (OpenOCD), and the AM62... |
 | `ti-zephyr-sdk-quick-start` | Entry point and router for TI Zephyr SDK work on MSPM0, MSPM33, AM13 and AM62L. Gathers the few inputs every other skill needs (SDK or workspace path, board ... |
 | `ti-zephyr-sdk-setup` | Install or locate the TI Zephyr SDK for MSPM0, MSPM33, AM13 or AM62L and get a shell that can build. Covers the ti.com installer (.run, then `source setup_en... |
+| `ti-zephyr-serial-console` | Find and open the Zephyr console of a TI board (MSPM0, MSPM33, AM13 LaunchPads over the XDS110 virtual COM port; AM62L EVM Main UART 0), capture the boot out... |
 
