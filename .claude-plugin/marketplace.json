@@ -40,6 +40,7 @@
       "strict": false,
       "skills": [
         "./skills/ti-zephyr-sdk-skills/ti-zephyr-build",
+        "./skills/ti-zephyr-sdk-skills/ti-zephyr-devicetree-pinctrl",
         "./skills/ti-zephyr-sdk-skills/ti-zephyr-flash",
         "./skills/ti-zephyr-sdk-skills/ti-zephyr-kconfig",
         "./skills/ti-zephyr-sdk-skills/ti-zephyr-new-app",
