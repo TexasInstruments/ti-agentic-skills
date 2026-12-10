@@ -37,3 +37,5 @@ shared:
     - {src: ti-zephyr-env.sh, dest: scripts/ti-zephyr-env.sh}
   ti-zephyr-footprint:
     - {src: docs-usage.md, dest: references/docs-usage.md}
+  ti-zephyr-fault-debug:
+    - {src: docs-usage.md, dest: references/docs-usage.md}
