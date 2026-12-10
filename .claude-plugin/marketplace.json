@@ -39,6 +39,7 @@
       "source": "./",
       "strict": false,
       "skills": [
+        "./skills/ti-zephyr-sdk-skills/ti-zephyr-build",
         "./skills/ti-zephyr-sdk-skills/ti-zephyr-sdk-quick-start",
         "./skills/ti-zephyr-sdk-skills/ti-zephyr-sdk-setup"
       ]
