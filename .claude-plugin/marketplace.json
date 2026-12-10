@@ -42,7 +42,8 @@
         "./skills/ti-zephyr-sdk-skills/ti-zephyr-build",
         "./skills/ti-zephyr-sdk-skills/ti-zephyr-flash",
         "./skills/ti-zephyr-sdk-skills/ti-zephyr-sdk-quick-start",
-        "./skills/ti-zephyr-sdk-skills/ti-zephyr-sdk-setup"
+        "./skills/ti-zephyr-sdk-skills/ti-zephyr-sdk-setup",
+        "./skills/ti-zephyr-sdk-skills/ti-zephyr-serial-console"
       ]
     }
   ]
