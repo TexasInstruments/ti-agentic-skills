@@ -7,6 +7,7 @@ import http.client
 import os
 from pathlib import Path
 import re
+import signal
 import sys
 import tempfile
 import time
@@ -30,13 +31,12 @@ class TransientDownloadError(DownloadError):
 
 
 def validate_url(url):
-    """Accept only HTTPS URLs on approved TI hosts, without credentials or a port."""
+    """Accept only HTTPS URLs whose whole netloc is an approved TI host (no userinfo, no port)."""
     if not url or any(ord(c) <= 32 or ord(c) >= 127 or c == "\\" for c in url):
         raise DownloadError("URL contains invalid characters")
     try:
         parts = urllib.parse.urlsplit(url)
-        if (parts.scheme.lower() != "https" or parts.netloc.lower() not in APPROVED_HOSTS
-                or parts.username is not None or parts.password is not None):
+        if parts.scheme.lower() != "https" or parts.netloc.lower() not in APPROVED_HOSTS:
             raise DownloadError("URL must be HTTPS on an approved TI download host")
     except ValueError as exc:
         raise DownloadError("invalid URL") from exc
@@ -142,6 +142,7 @@ def main(argv=None):
     parser.add_argument("sha256", help="trusted 64-hex SHA-256 checksum")
     parser.add_argument("destination", help="new destination file; existing files are never overwritten")
     args = parser.parse_args(argv)
+    signal.signal(signal.SIGTERM, signal.default_int_handler)  # cleanup runs when the user cancels
     try:
         download(args.url, args.sha256, args.destination)
     except DownloadError as exc:
