@@ -28,14 +28,14 @@ the SDK, tell the user if so. SDK scripts win over a page; report both. Cite the
 
 ## Prerequisites
 
-- `ti-linux-sdk-setup` done (`TI_SDK_ROOT`, `TI_PLATFORM`, ... exported).
-- Images exist: either SDK prebuilt (`board-support/prebuilt-images/$TI_PLATFORM/`,
-  `filesystem/$TI_PLATFORM/*.tar.xz`) or built and staged via `ti-linux-build-source`
-  (`board-support/built-images/`).
-- Ask the user: boot medium (SD, eMMC, network), silicon security mode (decides which
-  `tiboot3` file is used; variant names are listed in `$TI_KB`), board IP, **serial console** (port, baud, program; see profile `board.serial`), and the exact SD card device. Profile keys: `assets/target-profile.yaml`.
-- Host `sudo`. Destructive steps (partitioning, `dd`) must be confirmed by the user against
-  `lsblk` output. Do not pipe answers into interactive SDK scripts: give the user the command.
+- A verified, compatible prebuilt image or built SDK images. An installed SDK is needed for SDK
+  scripts, not necessarily for writing a verified prebuilt WIC image.
+- Ask for boot medium, board IP, serial settings, silicon security mode and disk only when the
+  chosen operation needs them. Do not ask for a board IP to prepare a local SD card.
+- Host `sudo` where needed. Before partitioning or writing, show the user the exact whole-disk
+  path, model, size and mountpoints from `lsblk` and obtain explicit confirmation. Unmount each
+  mounted partition and stop if any unmount fails; never suppress errors or proceed with mounted
+  partitions. Do not pipe answers into interactive SDK scripts: give the user the command.
 
 ## Steps
 

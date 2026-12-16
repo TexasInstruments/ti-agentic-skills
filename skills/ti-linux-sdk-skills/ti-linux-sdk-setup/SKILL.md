@@ -1,6 +1,6 @@
 ---
 name: ti-linux-sdk-setup
-description: Install or locate a TI Processor SDK Linux tree, check the build host, load device values (SOC, PLATFORM, toolchain, U-Boot machines) from the SDK Rules.make into the shell, and confirm the docs MCP works. Use first in any session, when the user mentions installing the SDK, SDK path, toolchain, Rules.make, host requirements, or before ti-linux-build-source / ti-linux-deploy-image.
+description: Discover TI Processor SDK Linux releases and downloads when no SDK is installed, download and verify a selected artifact, or locate an installed SDK, check the build host and load its environment. Use for SDK setup, device and release selection, installer, SD image, SDK path, toolchain, or Rules.make.
 license: BSD-3-Clause
 ---
 
@@ -8,6 +8,54 @@ license: BSD-3-Clause
 
 Generic for every SDK built on the TI top-level Makefile + `Rules.make` layout. Device values
 come from the SDK, never from this file.
+
+## Check a release
+
+For a request such as "check AM62P Linux SDK latest" or a specific release, do this even if an SDK
+is installed. Resolve the device against the docs catalog only when needed; AM62P corresponds to
+`AM62PX` in that catalog. Ask for clarification only if the mapping is ambiguous. Call
+`ti_processor_sdk_docs_list_downloads(device=..., version="latest")`, or the requested exact
+version. A latest check does not need a separate version-list call or a board model.
+
+Show the release version, date and source page, followed by a **complete table with one row per
+returned entry**. Include the exact name, description, displayed size, download URL and full
+SHA-256; say "unavailable" for a missing field. Include development links and label them as such.
+Do not summarize, omit rows, silently pick an artifact, or ask the user to request the table.
+For a read-only check, stop after showing the table; ask board or download questions only if the
+user wants to proceed. Documentation variants do not guarantee downloadable releases.
+
+## Find software when no SDK is installed
+
+First check `$TI_SDK_ROOT`, `$PROCESSOR_SDK_LINUX`, and the current directory and its parents for
+`Rules.make`. If an SDK exists, confirm the path and continue to Steps. Otherwise:
+
+1. If the user has not named a device, call `ti_processor_sdk_docs_list_variants()` when available.
+   Show device and OS candidates as **documentation** variants, not proof of downloads, and ask
+   for the device. Do not ask for board variant, goal or distribution until needed.
+2. If the user wants available releases, call `ti_processor_sdk_docs_list_versions(device=...)`.
+   If they request the latest or a particular release, directly use the release check above; do
+   not force another selection. Version discovery is for the Linux SDK page; distributions may
+   share a release page or differ across devices. If unavailable or empty, offer manual selection.
+3. Show the complete artifact table described above. Confirm board and distribution only before
+   choosing an image; do not guess compatibility or treat an installer as an image.
+4. Ask the customer to select one artifact and approve its download location. Use only the URL and
+   SHA-256 from that same TI release entry:
+   ```bash
+   python3 scripts/sdk-downloads.py '<TI-artifact-URL>' '<TI-SHA256>' '<new-destination-file>'
+   ```
+   - The helper refuses existing files, verifies the SHA-256 before saving, and retries transient
+     failures up to 3 times.
+   - Its 60-second socket timeout is not a total limit: let large downloads finish and do not
+     impose a command timeout.
+   - If interrupted, report any leftover `.sdk-download-*` partial and ask before removing it.
+   - Never run or flash a file whose checksum is missing or mismatched.
+   - On download, login or license failure, show the official page and offer a manual download.
+     If the MCP is absent, ask for the official TI page or SDK path.
+5. For an installer, guide installation below after separate approval, then locate `Rules.make` and
+   continue setup. For an SD image, use `ti-linux-deploy-image` if installed; otherwise consult the
+   selected release's TI boot-media instructions. Before any media write, show the exact disk name,
+   model and size and obtain explicit confirmation. Guide hardware setup and confirm boot output;
+   do not claim success without evidence.
 
 ## Docs (MCP)
 
@@ -28,8 +76,7 @@ Cite the page path you used when you pass on a command.
 - x86_64 Linux host. The SDK's `bin/setup-host-check.sh` only accepts Ubuntu 22.04 and exits 1
   otherwise (read from the script; it tests the `lsb_release` codename against `jammy`). Docs: the SDK is built and tested on 22.04, other
   distributions are not blocked by the docs but are untested.
-- Either the SDK is already installed, or you have the installer
-  `ti-processor-sdk-linux-<machine>-<version>-Linux-x86-Install.bin` (name pattern from the docs).
+- Either the SDK is already installed, or obtain an installer using the discovery flow above.
 - `make` (the env library evaluates `Rules.make` with it; it falls back to text parsing without it).
 
 ## Steps
@@ -39,10 +86,16 @@ Cite the page path you used when you pass on a command.
    chmod +x ./ti-processor-sdk-linux-<machine>-<version>-Linux-x86-Install.bin
    ./ti-processor-sdk-linux-<machine>-<version>-Linux-x86-Install.bin
    ```
-   The installer keeps working about a minute after it shows 100% (docs). A TI Ubuntu 22.04
-   container image on ghcr.io/texasinstruments is the documented alternative
-   (check docs: `run SDK installer inside a container`).
-   The installer's own options are not documented in the pages used here; do not invent flags.
+   The installer keeps working about a minute after it shows 100% (docs). For unattended
+   installation, TI's [container instructions](https://github.com/TexasInstruments/ti-docker-images#steps-to-run-sdk-installer-inside-container)
+   document the following command from the desired parent installation directory:
+   ```bash
+   ./ti-processor-sdk-linux-<machine>-<version>-Linux-x86-Install.bin --prefix . --mode unattended
+   ```
+   This example is documented for a TI Ubuntu container.
+   Verify the download's SHA-256 first, check for an existing installation, and get explicit user
+   approval before executing the installer. Do not assume the resulting SDK directory name;
+   locate and validate `Rules.make` after installation.
 
 2. Optional host helpers, run from the SDK root. `setup.sh` is interactive and, from reading
    it, prompts in turn for: host packages (`bin/setup-package-install.sh`), NFS rootfs
