@@ -16,16 +16,17 @@ Skills for the TI Processor SDK Linux on Sitara MPUs: SDK setup, kernel and U-Bo
 | `ti-linux-deploy-image` | Put built or prebuilt SDK images on a TI board - create an SD card with the SDK bin/create-sdcard.sh or the Makefile install targets (DESTDIR), copy boot fil... |
 | `ti-linux-device-tree-overlay` | Write, build, install and enable a device tree overlay (.dtso to .dtbo) for a TI K3 board running the Processor SDK Linux: build with the SDK kernel tree, te... |
 | `ti-linux-diagnostic` | Read-only health snapshot of a running TI K3 board (identity, kernel, memory, thermal, cpufreq, remoteproc, disks, failed units, dmesg errors) as JSON. Use t... |
+| `ti-linux-first-boot` | Boot a TI Sitara board with Linux from a prebuilt SD card image, with no SDK installed. Lists the SD images TI publishes for a device (Yocto, Buildroot, Debi... |
 | `ti-linux-generate-kb` | Generate or refresh the per-platform knowledge base (cores and firmware names, reserved memory, OPPs, IOPAD macros, GPIO, overlays, boot files, component ver... |
 | `ti-linux-gpio-pinmux` | Configure and debug pin multiplexing and GPIO on a TI K3 Linux board: write pinctrl-single IOPAD entries in device tree, read live pad registers from debugfs... |
 | `ti-linux-kernel-module` | Cross-compile an out-of-tree Linux kernel module against the kernel tree shipped in a TI Processor SDK, check that it matches the kernel running on the board... |
 | `ti-linux-pru` | Build and run PRU (Programmable Real-time Unit, PRU-ICSS / ICSSG PRU, RTU, TX_PRU) firmware on a TI board from Linux: gate on PRU presence in the device tree... |
 | `ti-linux-remoteproc` | Discover, load, reload and verify firmware on the remote processors (R5F, M4F, ...) of a TI K3 or Sitara board through the Linux remoteproc and RPMsg interfa... |
 | `ti-linux-resource-partition` | Locate and understand the K3 Resource Partitioning tool shipped in the SDK (board-support/k3-respart-tool, SysConfig based) and its generated outputs (.syscf... |
-| `ti-linux-sdk-quick-start` | Entry point for TI Processor SDK Linux work. Routes release discovery, SDK setup, build, deployment and diagnostics by user intent; asks only for inputs need... |
+| `ti-linux-sdk-quick-start` | Entry point for TI Processor SDK Linux work. Routes by the user's situation to first boot from a prebuilt image, SDK discovery and setup, Yocto or source bui... |
 | `ti-linux-sdk-setup` | Discover TI Processor SDK Linux releases and downloads when no SDK is installed, download and verify a selected artifact, or locate an installed SDK, check t... |
 | `ti-linux-serial-console` | Access the target board's serial console to capture boot logs (ROM, SPL, U-Boot, kernel) and interact with the bootloader. Use when the board has no network,... |
-| `ti-linux-yocto-build` | Set up and run the TI Processor SDK Yocto (Arago / OpenEmbedded) build on a Linux host with oe-layersetup and bitbake: check host prerequisites, pick the lay... |
+| `ti-linux-yocto-build` | Set up and run the TI Processor SDK Yocto (Arago / OpenEmbedded) build, with or without an installed SDK, including a mainline or `next` kernel (TI_PREFERRED... |
 | `ti-linux-yocto-custom-dt` | Carry a custom device tree or overlay from the Processor SDK kernel tree into a Yocto (Arago/oe-layersetup) image build of the same SDK. Use after the DTS wo... |
 
 ## Zephyr SDK

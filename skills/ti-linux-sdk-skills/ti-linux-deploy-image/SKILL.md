@@ -26,6 +26,12 @@ the SDK, tell the user if so. SDK scripts win over a page; report both. Cite the
 - `query="SDK build using Makefile install DESTDIR"`, then read `linux/Overview/Top_Level_Makefile.html`
 - `query="eMMC boot offsets tiboot3 tispl u-boot.img boot0"` for your device's sector offsets (they differ per SoC)
 
+## Commands that need sudo
+
+You cannot enter a password. For any `sudo` command, give the user the exact command and ask them to run
+it in their own terminal (in Claude Code they can type `! <command>`), then continue from its output.
+Never run `sudo` yourself.
+
 ## Prerequisites
 
 - A verified, compatible prebuilt image or built SDK images. An installed SDK is needed for SDK

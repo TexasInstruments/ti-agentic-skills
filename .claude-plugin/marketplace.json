@@ -20,6 +20,7 @@
         "./skills/ti-linux-sdk-skills/ti-linux-deploy-image",
         "./skills/ti-linux-sdk-skills/ti-linux-device-tree-overlay",
         "./skills/ti-linux-sdk-skills/ti-linux-diagnostic",
+        "./skills/ti-linux-sdk-skills/ti-linux-first-boot",
         "./skills/ti-linux-sdk-skills/ti-linux-generate-kb",
         "./skills/ti-linux-sdk-skills/ti-linux-gpio-pinmux",
         "./skills/ti-linux-sdk-skills/ti-linux-kernel-module",

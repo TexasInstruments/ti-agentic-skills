@@ -26,8 +26,13 @@ user wants to proceed. Documentation variants do not guarantee downloadable rele
 
 ## Find software when no SDK is installed
 
-First check `$TI_SDK_ROOT`, `$PROCESSOR_SDK_LINUX`, and the current directory and its parents for
-`Rules.make`. If an SDK exists, confirm the path and continue to Steps. Otherwise:
+If the user only wants the board to boot, use `ti-linux-first-boot` when installed (prebuilt SD
+image, no installer); otherwise continue here.
+
+Skip detection if the user says there is no SDK. Otherwise check `$TI_SDK_ROOT`,
+`$PROCESSOR_SDK_LINUX`, the current directory and its parents for `Rules.make`, then
+`ls -d "$HOME"/ti-processor-sdk-linux-*` and nothing deeper. If an SDK exists, confirm the path with
+the user and continue to Steps. Otherwise:
 
 1. If the user has not named a device, call `ti_processor_sdk_docs_list_variants()` when available.
    Show device and OS candidates as **documentation** variants, not proof of downloads, and ask
@@ -50,7 +55,9 @@ First check `$TI_SDK_ROOT`, `$PROCESSOR_SDK_LINUX`, and the current directory an
    - If interrupted, report any leftover `.sdk-download-*` partial and ask before removing it.
    - Never run or flash a file whose checksum is missing or mismatched.
    - On download, login or license failure, show the official page and offer a manual download.
-     If the MCP is absent, ask for the official TI page or SDK path.
+     If the MCP is absent, give the official page `https://www.ti.com/tool/download/PROCESSOR-SDK-LINUX-<SOC>`
+     (`AM62P`, `AM64X`; 404 means search ti.com) and how to check a download with `sha256sum`, then ask for
+     the SDK path or installer location. State host facts only from commands you ran, never from the kernel version.
 5. For an installer, guide installation below after separate approval, then locate `Rules.make` and
    continue setup. For an SD image, use `ti-linux-deploy-image` if installed; otherwise consult the
    selected release's TI boot-media instructions. Before any media write, show the exact disk name,
@@ -70,6 +77,12 @@ lists it, else `latest` (MCP lags the SDK: say so). Where a page and the SDK dis
 - `query="SDK build using Makefile Rules.make variables"`, then read `linux/Overview/Top_Level_Makefile.html`.
 - `query="kernel users guide cross compile environment"`.
 Cite the page path you used when you pass on a command.
+
+## Commands that need sudo
+
+You cannot enter a password. For any `sudo` command, give the user the exact command and ask them to run
+it in their own terminal (in Claude Code they can type `! <command>`), then continue from its output.
+Never run `sudo` yourself.
 
 ## Prerequisites
 
