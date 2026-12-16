@@ -8,6 +8,7 @@ agent starts it on demand: no port, no daemon, no container.
 Tools:
   ti_processor_sdk_docs_list_variants  - list supported (device, OS) combos
   ti_processor_sdk_docs_list_versions  - list SDK versions for a device (from ti.com)
+  ti_processor_sdk_docs_list_downloads - list TI release download metadata
   ti_processor_sdk_docs_search         - keyword search scoped to one variant
   ti_processor_sdk_docs_read           - read a doc page as clean text
   ti_processor_sdk_docs_list_assets    - list images/diagrams on a page with context
@@ -59,7 +60,7 @@ import time
 from collections import OrderedDict
 from pathlib import Path
 from typing import Any
-from urllib.parse import urljoin as _urljoin
+from urllib.parse import urljoin as _urljoin, urlsplit as _urlsplit
 
 import httpx
 import snowballstemmer as _snowball
@@ -377,12 +378,20 @@ async def _probe_ti_tool_id(device: str) -> str | None:
          if not isinstance(r, Exception) and r.status_code == 200),
         None,
     )
+    if tool_id is None and any(isinstance(r, Exception) or r.status_code not in (404, 410) for r in probe_results):
+        logger.info("Warning: TI download page lookup failed for %s\n", device)
+        return None
     _TI_TOOL_ID_CACHE[device] = tool_id
     return tool_id
 
 
+def _tool_id_error(device: str) -> str:
+    """A cached None means TI has no page; an uncached miss means the lookup failed."""
+    return "not_found" if device in _TI_TOOL_ID_CACHE else "lookup_failed"
+
+
 async def _fetch_ti_versions(device: str) -> list[dict]:
-    """Return list of {version, short, label} dicts from ti.com download page (cached)."""
+    """Return version, short alias, label, and release path from ti.com (cached)."""
     now = time.monotonic()
     if device in _TI_VERSIONS_CACHE:
         loaded_at, versions = _TI_VERSIONS_CACHE[device]
@@ -401,7 +410,8 @@ async def _fetch_ti_versions(device: str) -> list[dict]:
 
         tool_id = await _probe_ti_tool_id(device)
         if not tool_id:
-            _TI_VERSIONS_CACHE[device] = (time.monotonic(), [])
+            if device in _TI_TOOL_ID_CACHE:
+                _TI_VERSIONS_CACHE[device] = (time.monotonic(), [])
             return []
 
         try:
@@ -411,6 +421,7 @@ async def _fetch_ti_versions(device: str) -> list[dict]:
                     headers={"User-Agent": "Mozilla/5.0"},
                     timeout=10,
                 )
+            r.raise_for_status()
             m = _TI_ITEMS_RE.search(r.text)
             if not m:
                 versions = []
@@ -426,10 +437,11 @@ async def _fetch_ti_versions(device: str) -> list[dict]:
                             "version": ver_us,
                             "short":   short,
                             "label":   v.get("label", ver_dot),
+                            "release_path": v["value"],
                         })
         except Exception as exc:
             logger.info(f"Warning: version fetch failed for {device}: {exc}\n")
-            versions = []
+            return []
 
         _TI_VERSIONS_CACHE[device] = (time.monotonic(), versions)
         return versions
@@ -862,7 +874,11 @@ mcp = MCPServer(
         "Supports AM62X, AM64X, AM62PX, J721E and more; "
         "linux, debian, and buildroot OS types; "
         "all historical versions from software-dl.ti.com plus latest master from GitHub Pages. "
-        "Call ti_processor_sdk_docs_list_variants first to discover available combos. "
+        "Call ti_processor_sdk_docs_list_variants when the device or OS is unknown. "
+        "For a named device's latest Linux SDK release, call "
+        "ti_processor_sdk_docs_list_downloads with version='latest' directly; "
+        "show all returned entries with their names, descriptions, sizes, URLs and checksums. "
+        "Do not infer board or distribution compatibility from the catalog. "
         "Use ti_processor_sdk_docs_search to find pages by topic, "
         "ti_processor_sdk_docs_read for full content."
     ),
@@ -909,15 +925,180 @@ async def ti_processor_sdk_docs_list_versions(
 
     Returns:
         JSON object with tool_id (ti.com download page ID) and versions array.
-        Each version: {version (full underscore form), short (e.g. "12.01"), label}.
-        Versions listed newest-first. Use short alias in search/read version parameter.
+        Each version: {version (full underscore form), short, label, release_path}.
+        An error field distinguishes lookup failure or an empty catalog.
+        Versions follow ti.com order. Use short alias in search/read version parameter.
     """
     err = _validate(device=device)
     if err:
         return err
     tool_id = await _probe_ti_tool_id(device)
+    if not tool_id:
+        return json.dumps({"tool_id": None, "versions": [], "error": _tool_id_error(device)}, indent=2)
     versions = await _fetch_ti_versions(device)
-    return json.dumps({"tool_id": tool_id, "versions": versions}, indent=2)
+    result = {"tool_id": tool_id, "versions": versions}
+    if not versions:
+        result["error"] = "version_catalog_unavailable_or_empty"
+    return json.dumps(result, indent=2)
+
+
+_TI_PAGE_MAX_BYTES = 2 * 1024 * 1024
+_TI_RELEASE_RE = r"\d+(?:\.\d+){2,5}"
+_TI_ARTIFACT_LIMIT = 100
+_TI_DOWNLOAD_HOSTS = frozenset({"dr-download.ti.com", "software-dl.ti.com"})
+
+
+def _safe_ti_link(url: str) -> bool:
+    """Allow only HTTPS TI hosts, with no userinfo or nonstandard port."""
+    try:
+        parts = _urlsplit(url)
+        return (parts.scheme == "https" and parts.hostname in _TI_DOWNLOAD_HOSTS
+                and parts.username is None and parts.password is None
+                and parts.port in (None, 443))
+    except ValueError:
+        return False
+
+
+def _parse_ti_download_page(html: str, tool_id: str, expected_version: str | None = None) -> dict:
+    """Parse release and download cards without mixing neighboring artifacts."""
+    soup = BeautifulSoup(html, "html.parser")
+    heading = soup.select_one("#descriptionData h1")
+    if not heading or heading.get_text(" ", strip=True) != tool_id:
+        raise ValueError("Unexpected TI download page identity")
+    selector = soup.select_one("ti-filter-list[selected-value][items]")
+    if not selector:
+        raise ValueError("Version selector missing from TI download page")
+    selected = selector.get("selected-value", "")
+    if not re.fullmatch(re.escape(tool_id) + "/" + _TI_RELEASE_RE, selected):
+        raise ValueError("Invalid selected release in TI download page")
+    version = selected.split("/")[-1]
+    if expected_version and version != expected_version:
+        raise ValueError("TI download page returned a different release")
+    try:
+        groups = json.loads(selector["items"])
+        choices = [item for group in groups for item in group.get("children", [])]
+    except (ValueError, TypeError, KeyError, AttributeError) as exc:
+        raise ValueError("Invalid TI release selector") from exc
+    if not any(item.get("value") == selected for item in choices if isinstance(item, dict)):
+        raise ValueError("Selected release missing from version selector")
+    data = soup.select_one("#versionData")
+    if not data:
+        raise ValueError("Release content missing from TI download page")
+    release_date = None
+    for span in data.find_all("span"):
+        text = span.get_text(" ", strip=True)
+        if text.startswith("Release date:"):
+            release_date = text.removeprefix("Release date:").strip()
+            break
+    panel = data.select_one('ti-tab-panel[data-lid="downloads"]')
+    if not panel:
+        raise ValueError("Downloads panel missing from TI download page")
+    container = panel.select_one("section > div.u-divide-y")
+    if not container:
+        raise ValueError("Download entries missing from TI download page")
+    cards = container.find_all("div", class_="u-padding-vertical-4", recursive=False)
+    if not cards or len(cards) > _TI_ARTIFACT_LIMIT:
+        raise ValueError("No download entries or too many entries on TI page")
+    entries = []
+    for card in cards:
+        link = card.find("a", href=True)
+        if not link:
+            raise ValueError("Download entry missing its link")
+        url = _urljoin("https://www.ti.com/", link["href"])
+        if not _safe_ti_link(url):
+            raise ValueError("Download entry has an unsafe or unsupported URL")
+        label = link.find("p")
+        spans = label.find_all("span", recursive=False) if label else []
+        if not spans:
+            raise ValueError("Download entry missing its name")
+        name = spans[0].get_text(" ", strip=True)
+        size = " ".join(spans[1].get_text(" ", strip=True).lstrip("—- ").split()) if len(spans) > 1 else None
+        description = next((p.get_text(" ", strip=True) for p in card.find_all("p")
+                            if not p.find_parent("a")), None)
+        if len(spans) < 2 or not name or not size or not description:
+            raise ValueError("Download entry is incomplete; TI page structure may have changed")
+        checksum = card.find("ti-text-copy")
+        digest = checksum.get("value", "").strip() if checksum else None
+        if digest and not re.fullmatch(r"[0-9a-fA-F]{64}", digest):
+            raise ValueError("Download entry has an invalid SHA-256 checksum")
+        # TI lists CI/CD snapshots as "Snapshot" links with no checksum.
+        kind = "development_link" if "snapshot" in name.lower() else "artifact"
+        entries.append({"name": name, "description": description, "size_display": size,
+                        "download_url": url, "sha256": digest.lower() if digest else None,
+                        "kind": kind})
+    return {"tool_id": tool_id, "version": version, "release_date": release_date,
+            "latest": any(chip.get_text(" ", strip=True) == "Latest version"
+                          for chip in data.find_all("ti-chip")),
+            "artifacts": entries}
+
+
+async def _fetch_ti_release_page(url: str) -> str:
+    """Fetch a bounded TI page without following redirects."""
+    if not url.startswith("https://www.ti.com/tool/download/"):
+        raise ValueError("Invalid TI release page URL")
+    async with _FETCH_SEMAPHORE:
+        async with _HTTP_CLIENT.stream("GET", url, headers={"User-Agent": "Mozilla/5.0"},
+                                       timeout=15, follow_redirects=False) as response:
+            response.raise_for_status()
+            content_type = response.headers.get("content-type", "").lower()
+            if content_type and "html" not in content_type:
+                raise ValueError("TI release page did not return HTML")
+            chunks = []
+            size = 0
+            async for chunk in response.aiter_bytes():
+                size += len(chunk)
+                if size > _TI_PAGE_MAX_BYTES:
+                    raise ValueError("TI release page exceeds size limit")
+                chunks.append(chunk)
+    return b"".join(chunks).decode("utf-8", errors="replace")
+
+
+@mcp.tool()
+async def ti_processor_sdk_docs_list_downloads(device: str, version: str = "latest") -> str:
+    """List release download entries with URLs, descriptions, sizes and SHA-256.
+
+    Uses the official TI Linux SDK download page for a device. Version may be
+    'latest', a full dotted or underscore version, or an unambiguous short alias.
+    For a latest-release check, call this directly and show every returned entry
+    with name, description, size, URL and SHA-256. Do not infer board or distro
+    compatibility. The docs catalog does not guarantee downloads exist.
+    """
+    err = _validate(device=device, version=version)
+    if err:
+        return json.dumps({"error": err})
+    tool_id = await _probe_ti_tool_id(device)
+    if not tool_id:
+        return json.dumps({"error": _tool_id_error(device),
+                           "message": "TI download page not found or unavailable; the device may share another SDK."})
+    base = f"https://www.ti.com/tool/download/{tool_id}"
+    try:
+        html = await _fetch_ti_release_page(base)
+        current = _parse_ti_download_page(html, tool_id)
+        if not current["latest"] and version == "latest":
+            raise ValueError("TI did not identify the latest official release")
+        if version == "latest":
+            current["page_url"] = base
+            return json.dumps(current, indent=2)
+        choices = await _fetch_ti_versions(device)
+        if not choices:
+            return json.dumps({"error": "Release catalog unavailable or empty; check the TI page manually.", "page_url": base})
+        wanted = version.replace(".", "_")
+        matches = [entry for entry in choices if entry["version"] == wanted or entry["short"] == version]
+        if len(matches) != 1:
+            return json.dumps({"error": "Release not found or ambiguous; select a full version from list_versions."})
+        path = matches[0].get("release_path", "")
+        if not re.fullmatch(re.escape(tool_id) + "/" + _TI_RELEASE_RE, path):
+            raise ValueError("TI selector returned an invalid release path")
+        page_url = "https://www.ti.com/tool/download/" + path
+        selected_version = path.split("/")[-1]
+        if selected_version == current["version"]:
+            current["page_url"] = page_url
+            return json.dumps(current, indent=2)
+        result = _parse_ti_download_page(await _fetch_ti_release_page(page_url), tool_id, selected_version)
+        result["page_url"] = page_url
+        return json.dumps(result, indent=2)
+    except (httpx.HTTPError, ValueError) as exc:
+        return json.dumps({"error": f"TI download discovery failed: {exc}", "page_url": base})
 
 
 def _doc_indices(v: Any) -> list[int]:
