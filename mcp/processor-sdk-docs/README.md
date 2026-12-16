@@ -31,6 +31,7 @@ Needs Python 3.10+ and internet access to `software-dl.ti.com`.
 |---|---|
 | `ti_processor_sdk_docs_list_variants` | Supported `(device, os)` combinations |
 | `ti_processor_sdk_docs_list_versions(device)` | SDK versions published on ti.com |
+| `ti_processor_sdk_docs_list_downloads(device, version)` | Official TI Linux release download entries, URLs, descriptions, sizes and available SHA-256 values |
 | `ti_processor_sdk_docs_search(query, device, os, version, rt, source, max_results)` | Ranked list of pages: `title`, `path`, `score` |
 | `ti_processor_sdk_docs_read(path, device, os, version, rt, source)` | One page as clean text |
 | `ti_processor_sdk_docs_list_assets(path, device, os, version, source, content_only)` | Images and diagrams on a page, with caption and surrounding text; Graphviz diagrams include their DOT source |
@@ -42,6 +43,12 @@ or a short alias such as `12.01`. `source` is `software-dl` (versioned, default)
 or `github` (latest master only). Search then read: use the `path` from search
 results as the `path` for read, with the same `device`, `os`, `version`, `rt`
 and `source`.
+
+Download discovery uses the device's official Linux SDK page. Documentation
+variants are not a guarantee of download availability. `list_downloads` defaults
+version to the TI-designated latest release, reports development links separately,
+and returns missing SHA-256 values as null. It reads metadata only and does not
+fetch artifacts. Verify board compatibility before choosing a file.
 
 Every call is scoped to one variant, so any mix of devices, OS types and
 versions can be used in parallel in one session. Indexes are fetched on first
