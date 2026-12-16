@@ -40,7 +40,7 @@ Claude Code asks you to approve the project MCP server the first time you start 
 | `--no-mcp` | Skip MCP registration | off |
 | `--force` | Replace the skills, profile and `.mcp.json` if they already exist | off |
 
-Without an SDK root the profile keeps a placeholder `sdk.root` for you to edit and the knowledge base is skipped. An existing `target-profile.yaml` or `.mcp.json` is kept unless you pass `--force`.
+Without an SDK root the profile keeps a placeholder `sdk.root` and the knowledge base is skipped. Ask the agent to find and download an SDK with `ti-linux-sdk-setup`, then set the SDK root. Existing skills, `target-profile.yaml` and `.mcp.json` are kept unless you pass `--force`. The workspace directory is created if needed.
 
 ### Docs MCP
 
