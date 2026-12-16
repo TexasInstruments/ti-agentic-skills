@@ -51,6 +51,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 [[ -n "$workspace" ]] || { echo "setup-linux-sdk.sh: --workspace is required" >&2; usage >&2; exit 2; }
+mkdir -p "$workspace"
 workspace="$(cd "$workspace" && pwd)"
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -64,7 +65,14 @@ installed=0
 for s in "$skills_src"/*/; do
   [[ -f "$s/SKILL.md" ]] || continue
   name=$(basename "$s")
-  [[ $force -eq 1 ]] && rm -rf "$workspace/.claude/skills/$name"
+  if [[ -e "$workspace/.claude/skills/$name" ]]; then
+    if [[ $force -eq 1 ]]; then
+      rm -rf "$workspace/.claude/skills/$name"
+    else
+      echo "setup-linux-sdk.sh: keeping existing skill $name (use --force to replace)"
+      continue
+    fi
+  fi
   cp -r "$s" "$workspace/.claude/skills/$name"
   installed=$((installed + 1))
 done
@@ -93,7 +101,7 @@ if [[ $force -eq 1 || ! -f "$profile" ]]; then
     echo "setup-linux-sdk.sh: SDK root $sdk"
   else
     cp "$template" "$profile"
-    echo "setup-linux-sdk.sh: no SDK found; edit $profile (sdk.root)"
+    echo "setup-linux-sdk.sh: no SDK found; ask ti-linux-sdk-setup to discover downloads"
   fi
 fi
 

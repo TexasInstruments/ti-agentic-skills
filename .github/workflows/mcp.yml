@@ -6,7 +6,9 @@ on:
       - "mcp/**"
       - "setup-linux-sdk.sh"
       - "setup-zephyr-sdk.sh"
+      - "skills/ti-linux-sdk-skills/ti-linux-sdk-setup/**"
       - "skills/ti-zephyr-sdk-skills/**"
+      - "tools/test_setup_linux_sdk.py"
       - "tools/test_setup_zephyr_sdk.sh"
       - ".github/workflows/mcp.yml"
   push:
@@ -15,7 +17,9 @@ on:
       - "mcp/**"
       - "setup-linux-sdk.sh"
       - "setup-zephyr-sdk.sh"
+      - "skills/ti-linux-sdk-skills/ti-linux-sdk-setup/**"
       - "skills/ti-zephyr-sdk-skills/**"
+      - "tools/test_setup_linux_sdk.py"
       - "tools/test_setup_zephyr_sdk.sh"
       - ".github/workflows/mcp.yml"
   workflow_dispatch:
@@ -45,6 +49,12 @@ jobs:
         run: pip install -r mcp/processor-sdk-docs/requirements.txt
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
         if: matrix.launcher == 'uv'
+      - name: Test release parsing (pip)
+        if: matrix.launcher == 'pip'
+        run: python3 mcp/processor-sdk-docs/tests/test_downloads.py
+      - name: Test release parsing (uv)
+        if: matrix.launcher == 'uv'
+        run: uv run --no-project --with-requirements mcp/processor-sdk-docs/requirements.txt python mcp/processor-sdk-docs/tests/test_downloads.py
       - name: Initialize, list tools, search and read live docs (pip)
         if: matrix.launcher == 'pip'
         run: python3 mcp/processor-sdk-docs/tests/test_stdio.py
@@ -95,6 +105,10 @@ jobs:
         with:
           python-version: "3.10"
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+      - name: Test Linux workspace setup and reruns
+        run: python3 tools/test_setup_linux_sdk.py
+      - name: Test verified SDK downloader
+        run: python3 -m unittest discover -s skills/ti-linux-sdk-skills/ti-linux-sdk-setup/tests -p 'test_sdk_downloads.py'
       - name: Run setup-linux-sdk.sh and launch the registered server
         run: |
           ws="$(mktemp -d)"
