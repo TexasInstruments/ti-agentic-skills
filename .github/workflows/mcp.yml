@@ -5,6 +5,7 @@ on:
     paths:
       - "mcp/**"
       - "setup-linux-sdk.sh"
+      - "shared/ti-linux-sdk-skills/**"
       - "setup-zephyr-sdk.sh"
       - "skills/ti-linux-sdk-skills/ti-linux-sdk-setup/**"
       - "skills/ti-zephyr-sdk-skills/**"
@@ -16,6 +17,7 @@ on:
     paths:
       - "mcp/**"
       - "setup-linux-sdk.sh"
+      - "shared/ti-linux-sdk-skills/**"
       - "setup-zephyr-sdk.sh"
       - "skills/ti-linux-sdk-skills/ti-linux-sdk-setup/**"
       - "skills/ti-zephyr-sdk-skills/**"

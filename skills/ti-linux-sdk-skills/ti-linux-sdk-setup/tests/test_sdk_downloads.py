@@ -6,6 +6,7 @@ import importlib.util
 import io
 import os
 from pathlib import Path
+import signal
 import tempfile
 import unittest
 import urllib.error
@@ -224,7 +225,14 @@ class DownloadTests(unittest.TestCase):
 
 
 
-
+    def test_sigterm_removes_partial(self):
+        self.addCleanup(signal.signal, signal.SIGTERM, signal.getsignal(signal.SIGTERM))
+        response = Response()
+        response.read = lambda size: os.kill(os.getpid(), signal.SIGTERM)
+        self.opener.open.return_value = response
+        with mock.patch("sys.stderr", new_callable=io.StringIO):
+            self.assertEqual(sdk.main([URL, SHA, str(self.destination)]), 130)
+        self.assert_clean()
 
     def test_cli_requires_all_arguments(self):
         with mock.patch("sys.stderr", new_callable=io.StringIO):
