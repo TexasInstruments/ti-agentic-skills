@@ -97,34 +97,50 @@ These skills need no MCP server: they read the docs shipped in the SDK or the pu
 
 ## Get started
 
-### Recommended: Set up the complete Linux SDK environment
+### Recommended: Set up the Linux SDK environment
 
-For developers using TI Processor SDK Linux with Claude Code, the repository provides a setup script that installs the Linux SDK skills and configures the documentation MCP integration and platform context in a workspace.
+For developers using TI Processor SDK Linux with Claude Code, the repository provides a setup script that installs the Linux SDK skills and configures the documentation MCP integration in a workspace. No SDK, TI account or board experience is needed to start.
 
 ```bash
 git clone https://github.com/TexasInstruments/ti-agentic-skills.git
 cd ti-agentic-skills
 
-./setup-linux-sdk.sh \
-  --workspace ~/my-ti-workspace \
-  --sdk /path/to/ti-processor-sdk-linux
+./setup-linux-sdk.sh                  # creates ~/ti-linux-workspace
 
-cd ~/my-ti-workspace
+cd ~/ti-linux-workspace
 claude
 ```
 
-Replace `/path/to/ti-processor-sdk-linux` with the path to your actual SDK installation.
+Then say what you want, for example "boot my AM62P EVM", "show the latest Linux SDK for AM64x" or "build a Yocto image with a mainline kernel". The agent finds the device's official images and releases on ti.com, verifies downloads, and asks you to confirm the exact disk before it writes anything. Commands that need `sudo` are given to you to run yourself.
+
+| If you are | Start with |
+|---|---|
+| New to TI, a student or a hobbyist | "boot my `<board>`": `ti-linux-first-boot` |
+| An open-source Linux or Yocto user | "build a Yocto image for `<board>`": `ti-linux-yocto-build` |
+| A TI SDK user | name the task: `ti-linux-sdk-quick-start` routes to the right skill |
+| Evaluating devices or releases | "list the latest downloads for `<device>`" |
+
+If you already have an SDK installed, point the script at it so it also records the SDK location and generates the platform knowledge base. Use `--workspace` to choose another directory:
+
+```bash
+./setup-linux-sdk.sh \
+  --workspace ~/my-ti-workspace \
+  --sdk /path/to/ti-processor-sdk-linux
+```
+
+Replace `/path/to/ti-processor-sdk-linux` with the path to your actual SDK installation, then run `claude` from the workspace directory.
 
 The setup script prepares the workspace with:
 
 - Linux SDK skills under `.claude/skills/`
-- A target profile containing the SDK location
+- A `CLAUDE.md` that routes TI Linux requests to those skills
+- A target profile, containing the SDK location when `--sdk` is given
 - A generated target-platform knowledge base, when an SDK path is available
 - MCP configuration for the TI Processor SDK Documentation server
 
 Claude Code will ask you to approve the project MCP server when it is first used in the workspace.
 
-**Note:** This one-command setup is currently designed for Claude Code. For other agents, install skills using the Skills CLI and configure the MCP server using the MCP configuration mechanism supported by your agent.
+**Note:** This one-command setup is currently designed for Claude Code. For other agents, install skills using the Skills CLI and configure the MCP server using the MCP configuration mechanism supported by your agent, see [docs/install.md](docs/install.md).
 
 ### Set up the Zephyr SDK environment
 

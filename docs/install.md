@@ -2,7 +2,8 @@
 
 | Goal | Command |
 |---|---|
-| **Full Linux SDK setup** (skills + MCP + profile + KB) | `./setup-linux-sdk.sh --workspace ~/ws --sdk /path/to/sdk` |
+| **Linux setup, no SDK needed** (skills + MCP, workspace `~/ti-linux-workspace`) | `./setup-linux-sdk.sh` |
+| **Linux setup with an installed SDK** (adds profile + KB) | `./setup-linux-sdk.sh --workspace ~/ws --sdk /path/to/sdk` |
 | List everything | `npx skills add TexasInstruments/ti-agentic-skills --list` |
 | One skill (online) | `npx skills add TexasInstruments/ti-agentic-skills --skill <name> -a claude-code -y` |
 | Selected skills (online) | repeat `--skill` |
@@ -34,7 +35,7 @@ Claude Code asks you to approve the project MCP server the first time you start 
 
 | Flag | Purpose | Default |
 |---|---|---|
-| `--workspace <dir>` | Workspace to populate | required |
+| `--workspace <dir>` | Workspace to populate | `~/ti-linux-workspace` |
 | `--sdk <path>` | SDK root with `Rules.make` | auto-detect from `TI_SDK_ROOT`, `PROCESSOR_SDK_LINUX`, or the parent or grandparent of this repo |
 | `--mcp <url>` | Register a remote docs MCP at this URL instead of running it locally | local stdio |
 | `--no-mcp` | Skip MCP registration | off |
