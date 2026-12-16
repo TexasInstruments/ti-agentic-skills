@@ -22,8 +22,8 @@ Skills for the TI Processor SDK Linux on Sitara MPUs: SDK setup, kernel and U-Bo
 | `ti-linux-pru` | Build and run PRU (Programmable Real-time Unit, PRU-ICSS / ICSSG PRU, RTU, TX_PRU) firmware on a TI board from Linux: gate on PRU presence in the device tree... |
 | `ti-linux-remoteproc` | Discover, load, reload and verify firmware on the remote processors (R5F, M4F, ...) of a TI K3 or Sitara board through the Linux remoteproc and RPMsg interfa... |
 | `ti-linux-resource-partition` | Locate and understand the K3 Resource Partitioning tool shipped in the SDK (board-support/k3-respart-tool, SysConfig based) and its generated outputs (.syscf... |
-| `ti-linux-sdk-quick-start` | Entry point and router for TI Processor SDK Linux work. Gathers the few inputs every other skill needs (SDK path, board IP, boot medium, security mode) and s... |
-| `ti-linux-sdk-setup` | Install or locate a TI Processor SDK Linux tree, check the build host, load device values (SOC, PLATFORM, toolchain, U-Boot machines) from the SDK Rules.make... |
+| `ti-linux-sdk-quick-start` | Entry point for TI Processor SDK Linux work. Routes release discovery, SDK setup, build, deployment and diagnostics by user intent; asks only for inputs need... |
+| `ti-linux-sdk-setup` | Discover TI Processor SDK Linux releases and downloads when no SDK is installed, download and verify a selected artifact, or locate an installed SDK, check t... |
 | `ti-linux-serial-console` | Access the target board's serial console to capture boot logs (ROM, SPL, U-Boot, kernel) and interact with the bootloader. Use when the board has no network,... |
 | `ti-linux-yocto-build` | Set up and run the TI Processor SDK Yocto (Arago / OpenEmbedded) build on a Linux host with oe-layersetup and bitbake: check host prerequisites, pick the lay... |
 | `ti-linux-yocto-custom-dt` | Carry a custom device tree or overlay from the Processor SDK kernel tree into a Yocto (Arago/oe-layersetup) image build of the same SDK. Use after the DTS wo... |

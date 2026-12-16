@@ -1,15 +1,15 @@
 ---
 name: ti-linux-sdk-quick-start
-description: Entry point and router for TI Processor SDK Linux work. Gathers the few inputs every other skill needs (SDK path, board IP, boot medium, security mode) and sends the user through Setup, Customize, Build, Deploy, Validate by naming the skill for each phase. Use at the start of a session, or when the user says "get started", "set up my board", or is unsure which skill applies.
+description: Entry point for TI Processor SDK Linux work. Routes release discovery, SDK setup, build, deployment and diagnostics by user intent; asks only for inputs needed for the next step. Use for getting started, setting up a board, or choosing a Linux SDK.
 license: BSD-3-Clause
 ---
 
 # TI SDK quick start (router)
 
-This skill does no work itself. It collects inputs, records them in a profile, and hands off to
-the skill that owns each phase. Device values are never asked: they come from the SDK
-`Rules.make` through `scripts/ti-sdk-env.sh` (loaded by `ti-linux-sdk-setup`), and per-device facts come
-from the generated knowledge base (`$TI_KB`, `$TI_FACTS_JSON`, made by `ti-linux-generate-kb`).
+This skill routes by the user's current goal. Reuse details already supplied or observed; ask only
+for information needed for the next action. SDK-derived device values come from `Rules.make`
+through `scripts/ti-sdk-env.sh` when an SDK is installed; do not require an installed SDK to
+check available software releases.
 
 ## Docs (MCP)
 
@@ -27,22 +27,23 @@ below to find the key; ask the user if it is ambiguous.
 
 ## Prerequisites
 
-- A Linux x86_64 host and a Processor SDK Linux installer or an installed SDK directory.
-- Optional but needed to deploy and validate: a board reachable by ssh and a serial console.
+- A Linux x86_64 host for the Linux SDK installer; release discovery does not require an SDK.
+- A board and serial console are needed only for board deployment or validation.
 
-## Questions to ask (keep it to these five)
+## Gather inputs when needed
 
-Ask them together, once. Do not infer answers from directory names or earlier sessions.
+- **Unclear goal:** ask what the user wants to do. If the SDK is not installed, use
+  `ti-linux-sdk-setup` if installed; otherwise offer the official TI download page and ask for the
+  device. Do not ask for networking or serial details for release discovery.
+- **Release check or download:** use `ti-linux-sdk-setup` if installed; otherwise offer the
+  official TI download page.
+- **Installation:** ask for an SDK path or download destination only when missing; keep the user's
+  chosen artifact and request. Do not invent a board or distribution.
+- **Deploy or validate:** ask for boot medium, serial settings, board IP, security mode or disk
+  only when relevant to the selected method. Identify the disk and obtain explicit confirmation
+  before destructive writes. Unknown optional values can stay unset.
 
-1. SDK path: the installed `ti-processor-sdk-linux-*` directory (or "not installed yet").
-2. Board IP for ssh/scp, or "none" (build-only session).
-3. Serial console: device path (e.g. `/dev/ttyUSB0`, `COM3`), baud (default 115200), program (`screen`, `minicom`, `picocom`, `cu`), or "none".
-4. Boot medium: `sd`, `emmc`, `tftp`, or `nfs`.
-5. Silicon security mode: `gp`, `hs-fs`, or `hs`. The user reads it from the silicon marking or
-   the board guide; if unsure, leave it open and research it with the docs MCP before choosing
-   boot binaries (it decides which `tiboot3` file is used).
-
-Record the answers in a copy of [assets/target-profile.yaml](assets/target-profile.yaml).
+Record only supplied or verified answers in a copy of [assets/target-profile.yaml](assets/target-profile.yaml).
 Profile contract (user-chosen values only; SOC, PLATFORM, ARCH, U-Boot machine, DTB prefix and
 toolchain are NOT stored, they are read from the SDK):
 
@@ -77,30 +78,27 @@ toolchain are NOT stored, they are read from the SDK):
 | | `ti-linux-remoteproc`, `ti-linux-pru` | run firmware on remote cores or PRUs (only if the device has them: check `$TI_KB`) |
 | 5 Validate | `ti-linux-diagnostic` | read-only health snapshot of the running board |
 
-Run phases in order the first time: Setup, Customize, Build, Deploy, Validate. Customize is
-optional; Build and Deploy repeat after each change. Pick the Build skill by path: SDK sources
-(`ti-linux-build-source`) or Yocto (`ti-linux-yocto-build`). If a skill listed here is not installed,
-say so instead of improvising.
+Use only the phases relevant to the user's goal; a prebuilt SD image need not be rebuilt. Pick
+SDK sources (`ti-linux-build-source`) or Yocto (`ti-linux-yocto-build`) only when a build is needed.
+If a skill is not installed, give the user a manual path using the official documentation.
 
 ## Steps
 
-1. Print nothing but the four questions; wait for the answers.
-2. Write the profile. Hand `sdk.root` to `ti-linux-sdk-setup` (it sets `TI_SDK_ROOT`).
-3. After setup succeeds, say which `TI_SOC`, `TI_PLATFORM` and `TI_SDK_VERSION` were detected and
-   whether `$TI_KB` exists. If not, run `ti-linux-generate-kb` before any skill that needs device facts
-   (pins, remote cores, boot files).
-4. Ask which phase to start with, then invoke that skill. After Build go to Deploy, after Deploy
-   go to Validate.
+1. Determine the current goal from the request. If unclear, ask one question about the goal.
+2. Gather only missing information needed for that goal; use the phase skill if installed. If it is
+   unavailable, provide the relevant official documentation or a manual path instead.
+3. After an SDK is installed, report detected SDK facts when relevant and suggest knowledge-base
+   generation if needed. For deployment, require confirmation before any destructive action.
+4. Do not force unrelated phases after completing the user's request.
 
 ## Verify
 
 - `echo "$TI_SOC $TI_SDK_VERSION $TI_DOCS_DEVICE"` is non-empty after `ti-linux-sdk-setup`, and `[ -f "$TI_KB" ]`.
-- Each phase hand-off names a skill from the table; if a skill listed there is not installed,
-  tell the user rather than improvising its steps.
+- Each available phase hand-off names its skill; when absent, offer an official documentation path.
 
 ## Troubleshooting
 
-- No SDK yet: start with step 1 of `ti-linux-sdk-setup` (installer).
+- No SDK yet: use `ti-linux-sdk-setup` if installed; otherwise offer the official TI page.
 - MCP not reachable: say so; continue from the SDK on disk (Rules.make, Makefile, kernel DTS).
 - Unsure which skill fits: read the `description` line of each installed skill's `SKILL.md`.
 - Board misbehaves after Deploy: `ti-linux-diagnostic`; no boot output at all: `ti-linux-boot-chain`.

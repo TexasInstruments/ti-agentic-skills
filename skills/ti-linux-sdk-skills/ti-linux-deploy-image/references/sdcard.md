@@ -14,7 +14,10 @@ unxz tisdk-default-image-<machine>-<version>.rootfs.wic.xz
 bmaptool create -o <image>.rootfs.bmap <image>.rootfs.wic        # optional, speeds up the copy
 sudo bmaptool copy --bmap <image>.rootfs.bmap <image>.rootfs.wic /dev/sdX
 ```
-`/dev/sdX` is the SD card; unmount its partitions first (`lsblk`, `umount`). This erases the card.
+`/dev/sdX` is the SD card. Immediately before writing, show its whole-disk path, model, size and
+mountpoints with `lsblk` and obtain explicit confirmation. Unmount every mounted partition and
+verify no mountpoints remain; stop on any unmount failure. Never suppress unmount errors or write
+while partitions are mounted. This erases the card.
 The SDK tree used for this skill ships `filesystem/<platform>/*.rootfs.tar.xz` and no `.wic`
 file, so Option A needs a separate download.
 
