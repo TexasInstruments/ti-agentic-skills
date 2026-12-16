@@ -24,6 +24,9 @@ shared:
     - {src: mcp-usage.md, dest: references/mcp-usage.md}
     - {src: ti-sdk-env.sh, dest: scripts/ti-sdk-env.sh}
     - {src: target-profile.yaml, dest: assets/target-profile.yaml}
+  ti-linux-first-boot:
+    - {src: mcp-usage.md, dest: references/mcp-usage.md}
+    - {src: sdk-downloads.py, dest: scripts/sdk-downloads.py}
   ti-linux-device-tree-overlay:
     - {src: mcp-usage.md, dest: references/mcp-usage.md}
     - {src: ti-sdk-env.sh, dest: scripts/ti-sdk-env.sh}

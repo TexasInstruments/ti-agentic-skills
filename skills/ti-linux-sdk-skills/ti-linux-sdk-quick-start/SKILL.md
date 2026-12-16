@@ -1,15 +1,13 @@
 ---
 name: ti-linux-sdk-quick-start
-description: Entry point for TI Processor SDK Linux work. Routes release discovery, SDK setup, build, deployment and diagnostics by user intent; asks only for inputs needed for the next step. Use for getting started, setting up a board, or choosing a Linux SDK.
+description: Entry point for TI Processor SDK Linux work. Routes by the user's situation to first boot from a prebuilt image, SDK discovery and setup, Yocto or source builds, deployment and diagnostics; asks only for the next missing input. Use for getting started, first boot, setting up a board, choosing a device or Linux SDK, or any TI Linux request that does not name a specific skill.
 license: BSD-3-Clause
 ---
 
 # TI SDK quick start (router)
 
-This skill routes by the user's current goal. Reuse details already supplied or observed; ask only
-for information needed for the next action. SDK-derived device values come from `Rules.make`
-through `scripts/ti-sdk-env.sh` when an SDK is installed; do not require an installed SDK to
-check available software releases.
+Single entry point for TI Linux work. Device values come from `Rules.make` through
+`scripts/ti-sdk-env.sh` when an SDK is installed; no SDK is needed to find or boot a prebuilt image.
 
 ## Docs (MCP)
 
@@ -21,27 +19,32 @@ Rules in [references/mcp-usage.md](references/mcp-usage.md): pass `device`, `os`
 below to find the key; ask the user if it is ambiguous.
 
 - `ti_processor_sdk_docs_list_variants()` - confirm the device key exists for `os=linux`.
-- `ti_processor_sdk_docs_search(query="SDK overview getting started", device=$TI_DOCS_DEVICE, os="linux", version=...)`
-- `ti_processor_sdk_docs_search(query="download and install the SDK", device=$TI_DOCS_DEVICE, os="linux", version=...)`
+- `ti_processor_sdk_docs_search(query="SDK overview getting started", device=$TI_DOCS_DEVICE, os="linux", version=...)`,
   then read the returned path and cite it.
 
-## Prerequisites
+## Pick the path from the situation
 
-- A Linux x86_64 host for the Linux SDK installer; release discovery does not require an SDK.
-- A board and serial console are needed only for board deployment or validation.
+Detect the situation from the request and from what exists on disk (`$TI_SDK_ROOT`,
+`$PROCESSOR_SDK_LINUX`, `Rules.make` in the cwd or a parent). Do not ask who the user is. If the
+request is unclear, ask one question: boot a board, build from source, customize hardware, or choose
+a device.
 
-## Gather inputs when needed
+| Situation | Path |
+|---|---|
+| Wants a board running, or has a board and no SDK | `ti-linux-first-boot` (prebuilt SD image, no installer). Without it, offer the board's official TI download page and the SD card steps in the docs. |
+| Wants the SDK installer, sources, or a specific release | `ti-linux-sdk-setup` |
+| Wants a custom or from-source image, a Yocto build, or an upstream (mainline) kernel | `ti-linux-yocto-build` (works without an SDK; flavour and release choice are in its references) |
+| SDK installed and a task named | the phase skill in the table below |
+| Compares or selects devices | Show the docs catalog (`ti_processor_sdk_docs_list_variants`) as documentation variants and each device's `list_downloads`. Do not rank devices from memory. |
+| Offline, behind a proxy, or MCP missing | Give the official TI page URLs and manual steps from the docs; never depend on the MCP. |
+| Host is not x86_64 Ubuntu | Flashing and the serial console work from most hosts. The SDK installer needs x86_64 Linux, and TI documents Ubuntu 22.04: say which steps are affected. |
 
-- **Unclear goal:** ask what the user wants to do. If the SDK is not installed, use
-  `ti-linux-sdk-setup` if installed; otherwise offer the official TI download page and ask for the
-  device. Do not ask for networking or serial details for release discovery.
-- **Release check or download:** use `ti-linux-sdk-setup` if installed; otherwise offer the
-  official TI download page.
-- **Installation:** ask for an SDK path or download destination only when missing; keep the user's
-  chosen artifact and request. Do not invent a board or distribution.
-- **Deploy or validate:** ask for boot medium, serial settings, board IP, security mode or disk
-  only when relevant to the selected method. Identify the disk and obtain explicit confirmation
-  before destructive writes. Unknown optional values can stay unset.
+Reuse everything the user already said. Ask only for the next missing input, at the step that needs it:
+device or board for discovery, a destination and artifact choice for downloads, and the exact disk for
+any write. Never ask for board IP, serial settings, boot medium or security mode for a prebuilt-image
+boot. Writing a disk and running an installer always need explicit confirmation first. State facts about
+the host only from commands you ran (`/etc/os-release`, `lsblk`, `df`), never by inference such as a
+distro from a kernel version.
 
 Record only supplied or verified answers in a copy of [assets/target-profile.yaml](assets/target-profile.yaml).
 Profile contract (user-chosen values only; SOC, PLATFORM, ARCH, U-Boot machine, DTB prefix and
@@ -58,10 +61,11 @@ toolchain are NOT stored, they are read from the SDK):
 | `board.security_mode` | for boot binaries | `gp`, `hs-fs`, `hs` |
 | `docs.device`, `docs.version` | no | override of the MCP device key; MCP version (`latest` unless `list_versions` has the SDK version) |
 
-## Phases and the skill that owns each
+## Skills by phase
 
 | Phase | Skill | Use it for |
 |---|---|---|
+| 0 First boot | `ti-linux-first-boot` | prebuilt SD image to a booted board, no SDK |
 | 1 Setup | `ti-linux-sdk-setup` | install/locate SDK, host check, toolchain, env vars, MCP check |
 | | `ti-linux-generate-kb` | generate `$TI_KB` / `$TI_FACTS_JSON` (per-device facts) from the SDK; run when they are unset |
 | 2 Customize | `ti-linux-gpio-pinmux` | pin muxing and GPIO |
@@ -78,18 +82,9 @@ toolchain are NOT stored, they are read from the SDK):
 | | `ti-linux-remoteproc`, `ti-linux-pru` | run firmware on remote cores or PRUs (only if the device has them: check `$TI_KB`) |
 | 5 Validate | `ti-linux-diagnostic` | read-only health snapshot of the running board |
 
-Use only the phases relevant to the user's goal; a prebuilt SD image need not be rebuilt. Pick
-SDK sources (`ti-linux-build-source`) or Yocto (`ti-linux-yocto-build`) only when a build is needed.
-If a skill is not installed, give the user a manual path using the official documentation.
-
-## Steps
-
-1. Determine the current goal from the request. If unclear, ask one question about the goal.
-2. Gather only missing information needed for that goal; use the phase skill if installed. If it is
-   unavailable, provide the relevant official documentation or a manual path instead.
-3. After an SDK is installed, report detected SDK facts when relevant and suggest knowledge-base
-   generation if needed. For deployment, require confirmation before any destructive action.
-4. Do not force unrelated phases after completing the user's request.
+Use only the phases the goal needs; do not force the rest. If a skill is not installed, give the user
+a manual path from the official documentation. After an SDK is installed, report its facts and suggest
+`ti-linux-generate-kb` if `$TI_KB` is unset.
 
 ## Verify
 
