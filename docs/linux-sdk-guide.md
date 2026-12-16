@@ -534,10 +534,10 @@ Not implemented today:
 |---|---|
 | Guided interview with structured prompts and multiple saved target profiles | Quick-start asks plain questions; one profile file |
 | Commit batching and message-preview gate, overlay tracker | Not built |
-| SDK download and extract automation, "derive carrier" and image promotion skills | Not built |
+| "Derive carrier" and image promotion skills | Not built. SDK discovery, verified download and first boot from a prebuilt image exist (`ti-linux-sdk-setup`, `ti-linux-first-boot`); SDK install and boot on hardware are not tested end to end |
 | Investigator sub-agents (boot, M-core, build) | Can be built on the verified skills |
 | Boot-failure decision tree | Only a checklist from the docs today |
-| Other Linux variants (Debian, Buildroot, Android, Edge AI) | Only the Linux SDK flow is covered, though the MCP serves other variants |
+| Other Linux variants (Debian, Buildroot, Android, Edge AI) | Prebuilt Debian and Buildroot SD images can be booted with `ti-linux-first-boot`; building or customizing them is not covered |
 | Non-K3 families (AM335x, AM437x, AM57x) | Generator and a few skills degrade gracefully; no dedicated coverage |
 | One-command setup for agents other than Claude Code | Skills install anywhere the Skills CLI works; MCP registration is manual elsewhere |
 | Reproducible evals and regression transcripts | None checked in |

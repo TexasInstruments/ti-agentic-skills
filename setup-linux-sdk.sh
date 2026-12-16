@@ -8,9 +8,9 @@ set -euo pipefail
 
 usage() {
   cat <<'USAGE'
-Usage: ./setup-linux-sdk.sh --workspace <dir> [options]
+Usage: ./setup-linux-sdk.sh [--workspace <dir>] [options]
 
-  --workspace <dir>      Workspace to populate (required)
+  --workspace <dir>      Workspace to populate (default: ~/ti-linux-workspace)
   --sdk <path>           SDK root (contains Rules.make); auto-detects from
                          TI_SDK_ROOT, PROCESSOR_SDK_LINUX, or repo parent
   --mcp <url>            Register a remote docs MCP at <url> instead of running it locally
@@ -20,7 +20,7 @@ Usage: ./setup-linux-sdk.sh --workspace <dir> [options]
   -h|--help              Show this help
 
 What it does:
-  1. Installs every ti-linux-sdk-skills skill into <workspace>/.claude/skills
+  1. Installs every ti-linux-sdk-skills skill into <workspace>/.claude/skills and a CLAUDE.md
   2. Writes <workspace>/.claude/target-profile.yaml with sdk.root
   3. Generates knowledge base into <workspace>/.claude/target-platform/
   4. Registers ti-processor-sdk-docs MCP in <workspace>/.mcp.json
@@ -30,13 +30,14 @@ Docs MCP: runs locally over stdio, started by the agent on demand (no port, no D
   once in ~/.cache/ti-agentic-skills/docs-mcp-venv.
 
 Examples:
+  ./setup-linux-sdk.sh                       # no SDK needed
   ./setup-linux-sdk.sh --workspace ~/ws --sdk /path/to/sdk
   ./setup-linux-sdk.sh --workspace ~/ws --no-mcp
   ./setup-linux-sdk.sh --workspace ~/ws --force
 USAGE
 }
 
-workspace="" sdk="" mcp_url="" no_mcp=0 generate_kb=1 force=0
+workspace="${HOME}/ti-linux-workspace" sdk="" mcp_url="" no_mcp=0 generate_kb=1 force=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --workspace) [[ $# -ge 2 ]] || { usage >&2; exit 2; }; workspace=$2; shift 2 ;;
@@ -50,7 +51,6 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-[[ -n "$workspace" ]] || { echo "setup-linux-sdk.sh: --workspace is required" >&2; usage >&2; exit 2; }
 mkdir -p "$workspace"
 workspace="$(cd "$workspace" && pwd)"
 
@@ -77,6 +77,13 @@ for s in "$skills_src"/*/; do
   installed=$((installed + 1))
 done
 echo "setup-linux-sdk.sh: installed $installed skills"
+
+# Workspace instructions for the agent
+if [[ -e "$workspace/CLAUDE.md" && $force -ne 1 ]]; then
+  echo "setup-linux-sdk.sh: keeping existing CLAUDE.md (use --force to replace)"
+else
+  cp "$shared/workspace-CLAUDE.md" "$workspace/CLAUDE.md"
+fi
 
 # 2. Auto-detect SDK
 if [[ -z "$sdk" ]]; then
@@ -168,4 +175,8 @@ else
   register_mcp
 fi
 
-echo "setup-linux-sdk.sh: ready. Next: cd $workspace && claude, then ask to set up the TI SDK workspace"
+if [[ -n "$sdk" ]]; then
+  echo "setup-linux-sdk.sh: ready. Next: cd $workspace && claude, then describe your task"
+else
+  echo "setup-linux-sdk.sh: ready. Next: cd $workspace && claude, approve the MCP server, then say what you want, e.g. \"boot my AM62P EVM\""
+fi

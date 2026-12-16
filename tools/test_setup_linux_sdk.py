@@ -30,6 +30,7 @@ class SetupTest(unittest.TestCase):
             self.assertIn("no SDK found", first.stdout)
             installed = workspace / ".claude/skills/ti-linux-sdk-setup"
             self.assertTrue((installed / "scripts/sdk-downloads.py").is_file())
+            self.assertIn("ti-linux-sdk-quick-start", (workspace / "CLAUDE.md").read_text())
             skill = installed / "SKILL.md"
             profile = workspace / ".claude/target-profile.yaml"
             skill.write_text("customer edits\n")
