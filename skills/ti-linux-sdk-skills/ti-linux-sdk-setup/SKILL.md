@@ -59,10 +59,29 @@ the user and continue to Steps. Otherwise:
      (`AM62P`, `AM64X`; 404 means search ti.com) and how to check a download with `sha256sum`, then ask for
      the SDK path or installer location. State host facts only from commands you ran, never from the kernel version.
 5. For an installer, guide installation below after separate approval, then locate `Rules.make` and
-   continue setup. For an SD image, use `ti-linux-deploy-image` if installed; otherwise consult the
+   continue setup. When the installation is verified, finish by giving the user the workspace setup
+   command so the profile and knowledge base pick up the new SDK (see "Hand the SDK to the workspace").
+   For an SD image, use `ti-linux-deploy-image` if installed; otherwise consult the
    selected release's TI boot-media instructions. Before any media write, show the exact disk name,
    model and size and obtain explicit confirmation. Guide hardware setup and confirm boot output;
    do not claim success without evidence.
+
+## Hand the SDK to the workspace
+
+After an installer finishes and `Rules.make` is found, do not ask the user for anything more. Take the
+command from the "Re-running setup" section of the workspace `CLAUDE.md` (it holds the setup script's
+absolute path and the workspace), add `--sdk <directory containing Rules.make>`, and give it to the user to
+run. Show it as one bare copy-paste line with no `!` or `$` prefix, for example:
+
+```bash
+/path/to/ti-agentic-skills/setup-linux-sdk.sh --workspace ~/ti-linux-workspace --force --sdk ~/ti-processor-sdk-linux-<machine>-<version>
+```
+
+Say they can paste it in their own terminal, or type `!` before it at the Claude Code prompt.
+Say that `--force` replaces the workspace skills, profile and `.mcp.json`, so local edits there are
+lost, and that Claude Code must be restarted afterwards to load them. If that section is missing, tell the
+user to run `setup-linux-sdk.sh --workspace <this directory> --force --sdk <SDK root>` from their clone of
+the ti-agentic-skills repository.
 
 ## Docs (MCP)
 

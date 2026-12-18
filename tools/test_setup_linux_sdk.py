@@ -30,14 +30,16 @@ class SetupTest(unittest.TestCase):
             self.assertIn("no SDK found", first.stdout)
             installed = workspace / ".claude/skills/ti-linux-sdk-setup"
             self.assertTrue((installed / "scripts/sdk-downloads.py").is_file())
-            self.assertIn("ti-linux-sdk-quick-start", (workspace / "CLAUDE.md").read_text())
+            claude_md = (workspace / "CLAUDE.md").read_text()
+            self.assertIn("ti-linux-sdk-quick-start", claude_md)
+            self.assertIn(f"{SETUP} --workspace {workspace} --force", claude_md)
             skill = installed / "SKILL.md"
             profile = workspace / ".claude/target-profile.yaml"
             skill.write_text("customer edits\n")
             run("--sdk", str(sdk))
             self.assertEqual(skill.read_text(), "customer edits\n")
             self.assertNotIn(str(sdk), profile.read_text())
-            run("--sdk", str(sdk), "--force")
+            run("--sdk", str(sdk), "--force")  # the command the agent hands over after an install
             self.assertNotEqual(skill.read_text(), "customer edits\n")
             self.assertIn(str(sdk), profile.read_text())
 
