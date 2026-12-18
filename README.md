@@ -9,6 +9,7 @@ Instead of starting every task from scratch, developers can equip their AI agent
 The project starts with **TI Processor SDK Linux for Sitara MPUs** and the **TI Processor SDK Documentation MCP server**. The repository is designed to grow as more TI teams and developers contribute skills for additional platforms and software ecosystems.
 
 - **Repository:** https://github.com/TexasInstruments/ti-agentic-skills
+- **Get started (Linux, no SDK needed):** [Set up the Linux SDK environment](#recommended-set-up-the-linux-sdk-environment)
 - **Skill catalog:** [docs/CATALOG.md](docs/CATALOG.md)
 - **Installation guide:** [docs/install.md](docs/install.md)
 - **Linux SDK overview, use cases and demo:** [docs/linux-sdk-guide.md](docs/linux-sdk-guide.md)
@@ -97,34 +98,44 @@ These skills need no MCP server: they read the docs shipped in the SDK or the pu
 
 ## Get started
 
-### Recommended: Set up the complete Linux SDK environment
+### Recommended: Set up the Linux SDK environment
 
-For developers using TI Processor SDK Linux with Claude Code, the repository provides a setup script that installs the Linux SDK skills and configures the documentation MCP integration and platform context in a workspace.
+For developers using TI Processor SDK Linux with Claude Code, the repository provides a setup script that installs the Linux SDK skills and configures the documentation MCP integration in a workspace. No SDK, TI account or board experience is needed to start.
 
 ```bash
 git clone https://github.com/TexasInstruments/ti-agentic-skills.git
 cd ti-agentic-skills
 
-./setup-linux-sdk.sh \
-  --workspace ~/my-ti-workspace \
-  --sdk /path/to/ti-processor-sdk-linux
+./setup-linux-sdk.sh                  # creates ~/ti-linux-workspace (--workspace <dir> to change)
 
-cd ~/my-ti-workspace
+cd ~/ti-linux-workspace
 claude
 ```
 
-Replace `/path/to/ti-processor-sdk-linux` with the path to your actual SDK installation.
+Then say what you want to the agent. The prompts that work well depend on who you are: a first-time board owner, someone evaluating devices, an open-source Linux or Yocto user, or a TI SDK developer. See [Prompts to try, by kind of user](docs/linux-sdk-guide.md#prompts-to-try-by-kind-of-user) for example prompts and what the agent does for each.
+
+`--sdk` is optional. Start in any workspace and work with the skills straight away; an installed SDK is only needed for tasks that use its sources, such as kernel or U-Boot builds.
+
+- **No SDK installed:** run `./setup-linux-sdk.sh` ("no SDK found" is expected) and start `claude`. When a task needs the SDK, the agent shows the latest release and its installer from ti.com, downloads and verifies it, and walks you through the installation. It finishes by giving you the same setup command with `--force --sdk <installed SDK>` filled in; paste it and restart `claude`.
+- **SDK already installed:** pass its directory, the one that contains `Rules.make`. If you have only the downloaded `.bin` installer, run it first, or let the agent do it.
+
+  ```bash
+  ./setup-linux-sdk.sh --workspace ~/my-ti-workspace --sdk /path/to/ti-processor-sdk-linux
+  ```
+
+`--workspace` picks another directory. `--force` replaces the workspace skills, profile and `.mcp.json`, so local edits there are lost.
 
 The setup script prepares the workspace with:
 
 - Linux SDK skills under `.claude/skills/`
-- A target profile containing the SDK location
+- A `CLAUDE.md` that routes TI Linux requests to those skills and holds the command to re-run after an SDK install
+- A target profile, containing the SDK location when `--sdk` is given
 - A generated target-platform knowledge base, when an SDK path is available
 - MCP configuration for the TI Processor SDK Documentation server
 
 Claude Code will ask you to approve the project MCP server when it is first used in the workspace.
 
-**Note:** This one-command setup is currently designed for Claude Code. For other agents, install skills using the Skills CLI and configure the MCP server using the MCP configuration mechanism supported by your agent.
+**Note:** This one-command setup is currently designed for Claude Code. For other agents, install skills using the Skills CLI and configure the MCP server using the MCP configuration mechanism supported by your agent, see [docs/install.md](docs/install.md).
 
 ### Set up the Zephyr SDK environment
 

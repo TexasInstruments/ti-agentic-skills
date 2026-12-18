@@ -2,7 +2,8 @@
 
 | Goal | Command |
 |---|---|
-| **Full Linux SDK setup** (skills + MCP + profile + KB) | `./setup-linux-sdk.sh --workspace ~/ws --sdk /path/to/sdk` |
+| **Linux setup, no SDK needed** (skills + MCP, workspace `~/ti-linux-workspace`) | `./setup-linux-sdk.sh` |
+| **Linux setup with an installed SDK** (adds profile + KB) | `./setup-linux-sdk.sh --workspace ~/ws --sdk /path/to/sdk` |
 | List everything | `npx skills add TexasInstruments/ti-agentic-skills --list` |
 | One skill (online) | `npx skills add TexasInstruments/ti-agentic-skills --skill <name> -a claude-code -y` |
 | Selected skills (online) | repeat `--skill` |
@@ -11,21 +12,21 @@
 | Offline, one skill | `tools/install.sh --skill <name>` |
 | Claude Code plugin (whole category) | `/plugin install ti-linux-sdk-skills --marketplace TexasInstruments/ti-agentic-skills` |
 
-## setup-linux-sdk.sh (recommended for Linux SDK users)
+## setup-linux-sdk.sh (recommended for Linux, no SDK needed)
 
-The `setup-linux-sdk.sh` script at the repo root provides a one-command setup:
+The `setup-linux-sdk.sh` script at the repo root provides a one-command setup. `--sdk` is optional: without it the agent can find, download and install the SDK for you.
 
 ```bash
 git clone https://github.com/TexasInstruments/ti-agentic-skills
 cd ti-agentic-skills
-./setup-linux-sdk.sh --workspace ~/my-workspace --sdk /path/to/ti-processor-sdk-linux-<platform>-<version>
-cd ~/my-workspace && claude
+./setup-linux-sdk.sh        # add --sdk /path/to/ti-processor-sdk-linux-<platform>-<version> if you have an SDK
+cd ~/ti-linux-workspace && claude
 ```
 
 It creates, inside the workspace:
 - `.claude/skills/` with all Linux SDK skills
-- `.claude/target-profile.yaml` with `sdk.root` set
-- `.claude/target-platform/` with the generated knowledge base
+- `.claude/target-profile.yaml` (with `sdk.root` set when `--sdk` is given)
+- `.claude/target-platform/` with the generated knowledge base (only with an SDK)
 - `.mcp.json` registering the docs MCP
 
 Claude Code asks you to approve the project MCP server the first time you start it in the workspace. The script targets Claude Code. For other agents use the online install below and register the MCP in that agent's own config.
@@ -34,13 +35,13 @@ Claude Code asks you to approve the project MCP server the first time you start 
 
 | Flag | Purpose | Default |
 |---|---|---|
-| `--workspace <dir>` | Workspace to populate | required |
+| `--workspace <dir>` | Workspace to populate | `~/ti-linux-workspace` |
 | `--sdk <path>` | SDK root with `Rules.make` | auto-detect from `TI_SDK_ROOT`, `PROCESSOR_SDK_LINUX`, or the parent or grandparent of this repo |
 | `--mcp <url>` | Register a remote docs MCP at this URL instead of running it locally | local stdio |
 | `--no-mcp` | Skip MCP registration | off |
 | `--force` | Replace the skills, profile and `.mcp.json` if they already exist | off |
 
-Without an SDK root the profile keeps a placeholder `sdk.root` for you to edit and the knowledge base is skipped. An existing `target-profile.yaml` or `.mcp.json` is kept unless you pass `--force`.
+Without an SDK root the profile keeps a placeholder `sdk.root` and the knowledge base is skipped. Ask the agent to download and install an SDK with `ti-linux-sdk-setup`; it ends by giving you the same command with `--sdk <installed SDK> --force` added, ready to run. Existing skills, `target-profile.yaml` and `.mcp.json` are kept unless you pass `--force`. The workspace directory is created if needed.
 
 ### Docs MCP
 

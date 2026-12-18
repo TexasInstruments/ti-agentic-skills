@@ -17,10 +17,10 @@ Follow [references/mcp-usage.md](references/mcp-usage.md): pass `device=$TI_DOCS
 
 ## Prerequisites
 
-- `ti-linux-sdk-setup` done (`TI_SDK_ROOT`, `TI_PLATFORM`, `TI_DOCS_DEVICE` exported).
-- Profile `board.serial` populated: `port` (e.g. `/dev/ttyUSB0`, `COM3`), `baud` (default 115200), `program` (`screen`, `minicom`, `picocom`, `cu`).
+- No SDK is required. With one, `TI_DOCS_DEVICE` (from `ti-linux-sdk-setup`) selects the docs device; otherwise ask for the board.
+- Serial values come from the user or the profile `board.serial`: `port` (e.g. `/dev/ttyUSB0`, `COM3`), `baud` (default 115200), `program` (`screen`, `minicom`, `picocom`, `cu`).
 - USB-to-serial adapter connected to the board's debug UART header (check board guide for pinout).
-- Host user in `dialout` group (Linux) or appropriate permissions.
+- Host user in the `dialout` group (Linux). If not, the user runs `sudo usermod -a -G dialout $USER` themselves and logs in again; you cannot enter their password.
 
 ## Steps
 

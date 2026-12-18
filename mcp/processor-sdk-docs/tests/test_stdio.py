@@ -16,6 +16,7 @@ SERVER = Path(__file__).resolve().parent.parent / "server.py"
 TOOLS = {
     "ti_processor_sdk_docs_list_variants",
     "ti_processor_sdk_docs_list_versions",
+    "ti_processor_sdk_docs_list_downloads",
     "ti_processor_sdk_docs_search",
     "ti_processor_sdk_docs_read",
     "ti_processor_sdk_docs_list_assets",

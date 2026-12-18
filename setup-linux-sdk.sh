@@ -8,9 +8,9 @@ set -euo pipefail
 
 usage() {
   cat <<'USAGE'
-Usage: ./setup-linux-sdk.sh --workspace <dir> [options]
+Usage: ./setup-linux-sdk.sh [--workspace <dir>] [options]
 
-  --workspace <dir>      Workspace to populate (required)
+  --workspace <dir>      Workspace to populate (default: ~/ti-linux-workspace)
   --sdk <path>           SDK root (contains Rules.make); auto-detects from
                          TI_SDK_ROOT, PROCESSOR_SDK_LINUX, or repo parent
   --mcp <url>            Register a remote docs MCP at <url> instead of running it locally
@@ -20,7 +20,7 @@ Usage: ./setup-linux-sdk.sh --workspace <dir> [options]
   -h|--help              Show this help
 
 What it does:
-  1. Installs every ti-linux-sdk-skills skill into <workspace>/.claude/skills
+  1. Installs every ti-linux-sdk-skills skill into <workspace>/.claude/skills and a CLAUDE.md
   2. Writes <workspace>/.claude/target-profile.yaml with sdk.root
   3. Generates knowledge base into <workspace>/.claude/target-platform/
   4. Registers ti-processor-sdk-docs MCP in <workspace>/.mcp.json
@@ -30,13 +30,14 @@ Docs MCP: runs locally over stdio, started by the agent on demand (no port, no D
   once in ~/.cache/ti-agentic-skills/docs-mcp-venv.
 
 Examples:
+  ./setup-linux-sdk.sh                       # no SDK needed
   ./setup-linux-sdk.sh --workspace ~/ws --sdk /path/to/sdk
   ./setup-linux-sdk.sh --workspace ~/ws --no-mcp
   ./setup-linux-sdk.sh --workspace ~/ws --force
 USAGE
 }
 
-workspace="" sdk="" mcp_url="" no_mcp=0 generate_kb=1 force=0
+workspace="${HOME}/ti-linux-workspace" sdk="" mcp_url="" no_mcp=0 generate_kb=1 force=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --workspace) [[ $# -ge 2 ]] || { usage >&2; exit 2; }; workspace=$2; shift 2 ;;
@@ -50,7 +51,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-[[ -n "$workspace" ]] || { echo "setup-linux-sdk.sh: --workspace is required" >&2; usage >&2; exit 2; }
+mkdir -p "$workspace"
 workspace="$(cd "$workspace" && pwd)"
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -64,11 +65,31 @@ installed=0
 for s in "$skills_src"/*/; do
   [[ -f "$s/SKILL.md" ]] || continue
   name=$(basename "$s")
-  [[ $force -eq 1 ]] && rm -rf "$workspace/.claude/skills/$name"
+  if [[ -e "$workspace/.claude/skills/$name" ]]; then
+    if [[ $force -eq 1 ]]; then
+      rm -rf "$workspace/.claude/skills/$name"
+    else
+      echo "setup-linux-sdk.sh: keeping existing skill $name (use --force to replace)"
+      continue
+    fi
+  fi
   cp -r "$s" "$workspace/.claude/skills/$name"
   installed=$((installed + 1))
 done
 echo "setup-linux-sdk.sh: installed $installed skills"
+
+# Workspace instructions for the agent
+if [[ -e "$workspace/CLAUDE.md" && $force -ne 1 ]]; then
+  echo "setup-linux-sdk.sh: keeping existing CLAUDE.md (use --force to replace)"
+else
+  cp "$shared/workspace-CLAUDE.md" "$workspace/CLAUDE.md"
+  {
+    printf '\n## Re-running setup\n\n'
+    printf 'This workspace was created by the command below. After an SDK is installed, give the user this\n'
+    printf 'command with `--sdk <SDK root>` added (the directory that contains `Rules.make`), for them to run:\n\n'
+    printf '```bash\n%q --workspace %q --force\n```\n' "$repo/setup-linux-sdk.sh" "$workspace"
+  } >> "$workspace/CLAUDE.md"
+fi
 
 # 2. Auto-detect SDK
 if [[ -z "$sdk" ]]; then
@@ -93,7 +114,7 @@ if [[ $force -eq 1 || ! -f "$profile" ]]; then
     echo "setup-linux-sdk.sh: SDK root $sdk"
   else
     cp "$template" "$profile"
-    echo "setup-linux-sdk.sh: no SDK found; edit $profile (sdk.root)"
+    echo "setup-linux-sdk.sh: no SDK found. That is fine: start claude in the workspace and ask it to download and install the SDK"
   fi
 fi
 
@@ -160,4 +181,9 @@ else
   register_mcp
 fi
 
-echo "setup-linux-sdk.sh: ready. Next: cd $workspace && claude, then ask to set up the TI SDK workspace"
+if [[ -n "$sdk" ]]; then
+  echo "setup-linux-sdk.sh: ready. Next: cd $workspace && claude, then describe your task"
+else
+  echo "setup-linux-sdk.sh: ready. Next: cd $workspace && claude, approve the MCP server, then say what you want,"
+  echo "  e.g. \"boot my AM62P EVM\" or \"download and install the Linux SDK for AM62P\""
+fi

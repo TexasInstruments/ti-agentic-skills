@@ -1,4 +1,20 @@
-# Instructions for agents working on this repo
+# Instructions for agents
+
+First decide what the user wants.
+
+## They want to use TI software, not change this repository
+
+Boot a board, find or download an SDK, or build an image. Do this, then stop:
+
+1. Run `./setup-linux-sdk.sh` from the repo root. It needs no SDK and creates `~/ti-linux-workspace`
+   with the skills and the docs MCP. For Zephyr boards run `./setup-zephyr-sdk.sh --help` instead.
+2. Tell the user to open a new terminal and run `cd ~/ti-linux-workspace && claude`, approve the MCP
+   server when asked, then ask again, for example "boot my AM62P EVM". Skills load only when a
+   session starts, so they are not available in this session.
+
+If a command needs `sudo` and a password, give the user the exact command to run themselves.
+
+## They want to change this repository
 
 - Skills live in `skills/<category>/<skill>/SKILL.md`. Read `docs/skill-spec.md` first.
 - Never hand-edit generated files: `.claude-plugin/marketplace.json`, `docs/CATALOG.md`,

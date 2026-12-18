@@ -1,6 +1,6 @@
 # TI Processor SDK Linux skills: overview, use cases and demo guide
 
-Audience: engineering management, field and applications teams, SDK owners.
+Audience: customers and evaluators of the Linux SDK skills, and TI engineering management, field and applications teams and SDK owners.
 
 Scope: the `ti-linux-sdk-skills` category of this repository and the `ti-processor-sdk-docs` MCP
 server. Section 9 states what has and has not been tested. Nothing here is a commitment unless it is
@@ -10,15 +10,15 @@ in the catalog ([CATALOG.md](CATALOG.md)).
 
 ## 1. Summary
 
-A customer installs a TI Processor SDK Linux and asks an AI coding assistant questions in plain
+A customer clones this repository, runs one setup script and asks an AI coding assistant questions in plain
 language ("my board is slow and hot", "load my firmware on the M4", "rebuild U-Boot and put it on an
 SD card"). The assistant answers from three sources of truth, not from memory:
 
-1. the customer's installed SDK (`Rules.make`, kernel device trees, boot images, manifest),
+1. the customer's installed SDK (`Rules.make`, kernel device trees, boot images, manifest), which the assistant can find, download and verify from ti.com when none is installed,
 2. the customer's live board over ssh (read-only checks first),
 3. TI's published documentation, searched on demand through the `ti-processor-sdk-docs` MCP server.
 
-This category packages that behavior as **18 skills** plus a **generator** that builds a per-device
+This category packages that behavior as **19 skills** plus a **generator** that builds a per-device
 fact sheet from the installed SDK. Device facts come from the SDK the customer has, so one set of
 skills serves every Sitara/K3 device and release, and nobody hand-maintains per-device tables.
 
@@ -41,7 +41,7 @@ flowchart LR
         A4 --> A5[Bring-up delay,<br/>support ticket]
     end
     subgraph Tomorrow["With these skills"]
-        B1[New customer installs SDK] --> B2[setup-linux-sdk.sh installs skills<br/>and builds the fact sheet]
+        B1[New customer clones the repo] --> B2[setup-linux-sdk.sh installs skills;<br/>fact sheet once an SDK is installed]
         B2 --> B3[Asks the assistant in plain language]
         B3 --> B4[Assistant reads the SDK, the board<br/>and TI docs for that exact device]
         B4 --> B5[Correct commands,<br/>explicit about what it could not verify]
@@ -71,11 +71,11 @@ flowchart TB
         SDK["Installed SDK<br/>Rules.make, board-support/,<br/>manifest/, bin/, Makefile"]
         REPO["ti-agentic-skills<br/>(this repo, cloned)"]
     end
-    REPO -->|setup-linux-sdk.sh --workspace --sdk| WS
+    REPO -->|setup-linux-sdk.sh, --sdk optional| WS
     SDK -->|read at setup time| GEN["gen-sdk-facts.py"]
     GEN --> KB["Generated fact sheet<br/>.claude/target-platform/&lt;platform&gt;.md + .json"]
     subgraph WS["Workspace"]
-        SK[".claude/skills/<br/>18 skills"]
+        SK[".claude/skills/<br/>19 skills"]
         PR[".claude/target-profile.yaml"]
         KB
         MJ[".mcp.json<br/>registers the docs MCP"]
@@ -126,11 +126,12 @@ remoteproc nodes and reserved memory because the device tree has none.
 
 | Area | Contents |
 |---|---|
-| `skills/ti-linux-sdk-skills/` | 18 task skills (table in section 4), each self-contained with its own `scripts/`, `references/`, `assets/` |
-| `shared/ti-linux-sdk-skills/` | Single source for files vendored into several skills: `ti-sdk-env.sh`, `gen-sdk-facts.py`, `dt-cores.sh`, `build-dtbo.sh`, `target-profile.yaml`, `mcp-usage.md`. Copied by `tools/sync_shared.py`; CI fails on drift |
+| `skills/ti-linux-sdk-skills/` | 19 task skills (table in section 4), each self-contained with its own `scripts/`, `references/`, `assets/` |
+| `shared/ti-linux-sdk-skills/` | Single source for files vendored into several skills: `ti-sdk-env.sh`, `gen-sdk-facts.py`, `dt-cores.sh`, `build-dtbo.sh`, `sdk-downloads.py`, `target-profile.yaml`, `mcp-usage.md`, `workspace-CLAUDE.md`. Copied by `tools/sync_shared.py`; CI fails on drift |
 | `ti-sdk-env.sh` | Reads `Rules.make`; exports SOC, PLATFORM, ARCH, U-Boot machines, DTB prefix, toolchain, docs device key, KB paths |
 | `gen-sdk-facts.py` | Builds the fact sheet (stdlib Python, uses `cpp` and `dtc` when available) |
-| `setup-linux-sdk.sh` | Installs skills into `<workspace>/.claude/skills`, writes the profile, builds the fact sheet, writes `.mcp.json` |
+| `setup-linux-sdk.sh` | Installs skills into `<workspace>/.claude/skills` (default `~/ti-linux-workspace`), writes a workspace `CLAUDE.md`, the profile and `.mcp.json`; builds the fact sheet when an SDK is given or found |
+| `sdk-downloads.py` | Stdlib downloader vendored into `ti-linux-sdk-setup` and `ti-linux-first-boot`: approved TI hosts only, SHA-256 verified, never overwrites a file |
 | `mcp/processor-sdk-docs/` | The documentation MCP server (local stdio, no container, no port) |
 | `tools/validate.py` and `tools/sync_shared.py` | CI checks: skill structure, links, name rules, shared-file drift |
 
@@ -140,7 +141,11 @@ remoteproc nodes and reserved memory because the device tree has none.
 
 ```mermaid
 flowchart LR
-    QS["ti-linux-sdk-quick-start<br/>entry and router"] --> P1
+    QS["ti-linux-sdk-quick-start<br/>entry and router"] --> P0
+    subgraph P0["0 First boot"]
+        F0[ti-linux-first-boot]
+    end
+    P0 --> P1
     subgraph P1["1 Setup"]
         S1[ti-linux-sdk-setup]
         S2[ti-linux-generate-kb]
@@ -176,8 +181,9 @@ flowchart LR
 
 | Skill | The customer asks | What the assistant does |
 |---|---|---|
-| `ti-linux-sdk-quick-start` | "I'm new, where do I start?" | Asks five questions (SDK path, board IP, serial console, boot medium, security mode), writes the profile, routes to the right skill |
-| `ti-linux-sdk-setup` | "Is my host ready?" | Runs the SDK host check, loads environment from `Rules.make`, checks toolchains and MCP |
+| `ti-linux-sdk-quick-start` | "I'm new, where do I start?" | Picks the path from the situation, asks only for the next missing input, writes the profile from supplied answers, routes to the right skill |
+| `ti-linux-first-boot` | "Boot my AM62P EVM" | No SDK needed: lists the prebuilt SD images for the device, downloads and verifies one, hands you the `sudo` write command, then guides the boot switches and serial console |
+| `ti-linux-sdk-setup` | "Download the SDK", "Is my host ready?" | Finds the latest release and installer on ti.com, downloads and verifies it, then hands you the workspace setup command with `--sdk` filled in; runs the SDK host check, loads environment from `Rules.make`, checks toolchains and MCP |
 | `ti-linux-generate-kb` | "What does my SoC have?" | Builds the per-device fact sheet from the SDK |
 | `ti-linux-build-source` | "Rebuild kernel and U-Boot" | Discovers the SDK Makefile targets for this SoC and runs them; knows single-stage vs R5+A53 flows |
 | `ti-linux-deploy-image` | "Put it on an SD card / eMMC / network boot" | `create-sdcard.sh`, `DESTDIR` installs, eMMC and TFTP/NFS paths; asks before destructive steps |
@@ -215,8 +221,8 @@ sequenceDiagram
     participant M as Docs MCP
     C->>A: I installed the SDK for my EVM. Where do I start?
     A->>S: matches skill by description
-    S->>C: 5 questions: SDK path, board IP, serial console, boot medium, security mode
-    C->>A: answers
+    S->>C: asks only for the next missing input (for example the SDK path)
+    C->>A: answer
     A->>E: write profile, source ti-sdk-env.sh, run host check, build fact sheet
     E-->>A: SOC, PLATFORM, toolchain, versions, cores, boot files
     A->>M: search "SDK overview getting started" (device, os, version explicit)
@@ -469,13 +475,13 @@ touching existing ones.
 ## 8. Demo script (about 12 minutes)
 
 Setup (before the room): clone the repo, run
-`./setup-linux-sdk.sh --workspace ~/demo --sdk <sdk>`, open `claude` in `~/demo`, approve the
+`./setup-linux-sdk.sh --workspace ~/demo --sdk <sdk>` (or without `--sdk` to show the download path), open `claude` in `~/demo`, approve the
 `ti-processor-sdk-docs` server when prompted, confirm the board is reachable by ssh.
 
 | Min | Say | Show |
 |---|---|---|
 | 0-1 | "Customer installed the SDK, nothing else." | `ls ~/demo/.claude`, the generated fact sheet header |
-| 1-3 | UC1: "I'm new, where do I start?" | Five questions, environment summary, cited doc path |
+| 1-3 | UC1: "I'm new, where do I start?" | Next-missing-input question, environment summary, cited doc path |
 | 3-5 | UC5: "Load my M4F firmware on this board." | The assistant corrects the premise from the device tree, offers the R5F |
 | 5-6 | UC6: "Run PRU code." | Stops cleanly; contrast with an AM62x workspace if available |
 | 6-8 | UC7: "The board feels slow and hot." | Live JSON snapshot, interpretation |
@@ -517,6 +523,7 @@ other releases.
 | `ti-linux-yocto-build`, `ti-linux-yocto-custom-dt` | Commands match TI docs and a local layer clone; no bitbake run; `.bbappend` syntax marked unverified |
 | `ti-linux-customize-clocks`, `ti-linux-resource-partition`, `ti-linux-boot-chain` | Facts checked against the SDK DTS, U-Boot source and docs; no change applied to a board |
 | `ti-linux-serial-console` | Added in this repository; not exercised against hardware in the lab runs above |
+| `ti-linux-first-boot`, SDK discovery and download, the SDK-free `setup-linux-sdk.sh` flow | Offline downloader tests (SHA-256, redirects, retries, cleanup), live AM62P release discovery, and headless Claude Code journeys for each kind of user. No real SD write, boot, full 5 GB download, installer run or install-then-hand-off was executed |
 | Fresh-agent natural-language trials | **Partial.** UC3, UC4, UC5, UC6 and a UC2 dry run were executed by an assistant session following the skills against the real SDK and board. The other scenarios were verified at skill, script and documentation level but not run as independent customer sessions |
 
 Next validation step: run the 15 scenarios as independent sessions per target SDK (starting with
@@ -534,10 +541,10 @@ Not implemented today:
 |---|---|
 | Guided interview with structured prompts and multiple saved target profiles | Quick-start asks plain questions; one profile file |
 | Commit batching and message-preview gate, overlay tracker | Not built |
-| SDK download and extract automation, "derive carrier" and image promotion skills | Not built |
+| "Derive carrier" and image promotion skills | Not built. SDK discovery, verified download and first boot from a prebuilt image exist (`ti-linux-sdk-setup`, `ti-linux-first-boot`); SDK install and boot on hardware are not tested end to end |
 | Investigator sub-agents (boot, M-core, build) | Can be built on the verified skills |
 | Boot-failure decision tree | Only a checklist from the docs today |
-| Other Linux variants (Debian, Buildroot, Android, Edge AI) | Only the Linux SDK flow is covered, though the MCP serves other variants |
+| Other Linux variants (Debian, Buildroot, Android, Edge AI) | Prebuilt Debian and Buildroot SD images can be booted with `ti-linux-first-boot`; building or customizing them is not covered |
 | Non-K3 families (AM335x, AM437x, AM57x) | Generator and a few skills degrade gracefully; no dedicated coverage |
 | One-command setup for agents other than Claude Code | Skills install anywhere the Skills CLI works; MCP registration is manual elsewhere |
 | Reproducible evals and regression transcripts | None checked in |
@@ -552,8 +559,8 @@ Not implemented today:
 # one-time
 git clone https://github.com/TexasInstruments/ti-agentic-skills
 cd ti-agentic-skills
-./setup-linux-sdk.sh --workspace ~/my-ws --sdk ~/ti-processor-sdk-linux-<platform>-<version>
-cd ~/my-ws && claude        # approve the ti-processor-sdk-docs MCP server on first start
+./setup-linux-sdk.sh        # creates ~/ti-linux-workspace; add --sdk <SDK root> if you already have an SDK
+cd ~/ti-linux-workspace && claude   # approve the ti-processor-sdk-docs MCP server on first start
 
 # things to say
 "I'm new to this SDK, where do I start?"
@@ -566,6 +573,17 @@ cd ~/my-ws && claude        # approve the ti-processor-sdk-docs MCP server on fi
 "I have a custom board based on this EVM."
 "I need a Yocto image."
 ```
+
+### Prompts to try, by kind of user
+
+Once the workspace is set up, say what you want, for example "boot my AM62P EVM", "show the latest Linux SDK for AM64x" or "build a Yocto image with a mainline kernel". The agent finds the device's official images and releases on ti.com, verifies downloads before it uses them.
+
+| If you are | Try saying | What the agent does |
+|---|---|---|
+| **New to TI Platforms**: a student, hobbyist or first-time board owner | "I just bought an AM62P starter kit. Get it running." | Lists the prebuilt SD card images TI publishes for that device (Yocto, Buildroot, Debian and others) with sizes and SHA-256, and recommends the Yocto default. Asks which board you have, downloads and verifies the image, then gives you the `sudo` command to write the card. It shows the exact disk and waits for your confirmation first. Then guides the boot switches and serial console. |
+| **Evaluating** devices or releases, or upgrading from an older SDK | "Compare the latest Linux downloads for AM62P and AM64X." | Reads TI's official download pages and shows every file for each release with size and SHA-256. It does not rank devices from memory and asks about your requirements before recommending. |
+| **Open-source Linux or Yocto user**, or a distro integrator | "Build a Yocto image for AM62P with a mainline kernel." | Works without an installed SDK. Checks your host and disk first, uses the pinned `oe-layersetup` configuration for the latest release, and selects the kernel through `TI_PREFERRED_BSP` (TI staging, `mainline` or `next`). It warns that mainline support for a given board is not guaranteed and asks before cloning anything. |
+| **TI SDK developer**: kernel and U-Boot builds, device tree, custom boards, remote cores, deployment | "Load firmware on the R5F of my AM62P." or "I have my own carrier board based on AM62P." | Routes to the matching skill. Core lists, boot files and device values come from your SDK and the TI documentation, not from memory. If no SDK is found, it offers to get one. |
 
 Regenerate the device fact sheet after changing SDK sources: ask the assistant to run
 `ti-linux-generate-kb`, or from the skill folder run `python3 scripts/gen-sdk-facts.py` (defaults come
