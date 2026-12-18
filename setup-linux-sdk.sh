@@ -83,6 +83,12 @@ if [[ -e "$workspace/CLAUDE.md" && $force -ne 1 ]]; then
   echo "setup-linux-sdk.sh: keeping existing CLAUDE.md (use --force to replace)"
 else
   cp "$shared/workspace-CLAUDE.md" "$workspace/CLAUDE.md"
+  {
+    printf '\n## Re-running setup\n\n'
+    printf 'This workspace was created by the command below. After an SDK is installed, give the user this\n'
+    printf 'command with `--sdk <SDK root>` added (the directory that contains `Rules.make`), for them to run:\n\n'
+    printf '```bash\n%q --workspace %q --force\n```\n' "$repo/setup-linux-sdk.sh" "$workspace"
+  } >> "$workspace/CLAUDE.md"
 fi
 
 # 2. Auto-detect SDK
@@ -108,7 +114,7 @@ if [[ $force -eq 1 || ! -f "$profile" ]]; then
     echo "setup-linux-sdk.sh: SDK root $sdk"
   else
     cp "$template" "$profile"
-    echo "setup-linux-sdk.sh: no SDK found; ask ti-linux-sdk-setup to discover downloads"
+    echo "setup-linux-sdk.sh: no SDK found. That is fine: start claude in the workspace and ask it to download and install the SDK"
   fi
 fi
 
@@ -178,5 +184,6 @@ fi
 if [[ -n "$sdk" ]]; then
   echo "setup-linux-sdk.sh: ready. Next: cd $workspace && claude, then describe your task"
 else
-  echo "setup-linux-sdk.sh: ready. Next: cd $workspace && claude, approve the MCP server, then say what you want, e.g. \"boot my AM62P EVM\""
+  echo "setup-linux-sdk.sh: ready. Next: cd $workspace && claude, approve the MCP server, then say what you want,"
+  echo "  e.g. \"boot my AM62P EVM\" or \"download and install the Linux SDK for AM62P\""
 fi
