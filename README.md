@@ -105,35 +105,29 @@ For developers using TI Processor SDK Linux with Claude Code, the repository pro
 git clone https://github.com/TexasInstruments/ti-agentic-skills.git
 cd ti-agentic-skills
 
-./setup-linux-sdk.sh                  # creates ~/ti-linux-workspace
+./setup-linux-sdk.sh                  # creates ~/ti-linux-workspace (--workspace <dir> to change)
 
 cd ~/ti-linux-workspace
 claude
 ```
 
-Then say what you want, for example "boot my AM62P EVM", "show the latest Linux SDK for AM64x" or "build a Yocto image with a mainline kernel". The agent finds the device's official images and releases on ti.com, verifies downloads, and asks you to confirm the exact disk before it writes anything. Commands that need `sudo` are given to you to run yourself.
+Then say what you want to the agent. The prompts that work well depend on who you are: a first-time board owner, someone evaluating devices, an open-source Linux or Yocto user, or a TI SDK developer. See [Prompts to try, by kind of user](docs/linux-sdk-guide.md#prompts-to-try-by-kind-of-user) for example prompts and what the agent does for each.
 
-| If you are | Start with |
-|---|---|
-| New to TI, a student or a hobbyist | "boot my `<board>`": `ti-linux-first-boot` |
-| An open-source Linux or Yocto user | "build a Yocto image for `<board>`": `ti-linux-yocto-build` |
-| A TI SDK user | name the task: `ti-linux-sdk-quick-start` routes to the right skill |
-| Evaluating devices or releases | "list the latest downloads for `<device>`" |
+`--sdk` is optional. Start in any workspace and work with the skills straight away; an installed SDK is only needed for tasks that use its sources, such as kernel or U-Boot builds.
 
-If you already have an SDK installed, point the script at it so it also records the SDK location and generates the platform knowledge base. Use `--workspace` to choose another directory:
+- **No SDK installed:** run `./setup-linux-sdk.sh` ("no SDK found" is expected) and start `claude`. When a task needs the SDK, the agent shows the latest release and its installer from ti.com, downloads and verifies it, and walks you through the installation. It finishes by giving you the same setup command with `--force --sdk <installed SDK>` filled in; paste it and restart `claude`.
+- **SDK already installed:** pass its directory, the one that contains `Rules.make`. If you have only the downloaded `.bin` installer, run it first, or let the agent do it.
 
-```bash
-./setup-linux-sdk.sh \
-  --workspace ~/my-ti-workspace \
-  --sdk /path/to/ti-processor-sdk-linux
-```
+  ```bash
+  ./setup-linux-sdk.sh --workspace ~/my-ti-workspace --sdk /path/to/ti-processor-sdk-linux
+  ```
 
-Replace `/path/to/ti-processor-sdk-linux` with the path to your actual SDK installation, then run `claude` from the workspace directory.
+`--workspace` picks another directory. `--force` replaces the workspace skills, profile and `.mcp.json`, so local edits there are lost.
 
 The setup script prepares the workspace with:
 
 - Linux SDK skills under `.claude/skills/`
-- A `CLAUDE.md` that routes TI Linux requests to those skills
+- A `CLAUDE.md` that routes TI Linux requests to those skills and holds the command to re-run after an SDK install
 - A target profile, containing the SDK location when `--sdk` is given
 - A generated target-platform knowledge base, when an SDK path is available
 - MCP configuration for the TI Processor SDK Documentation server
