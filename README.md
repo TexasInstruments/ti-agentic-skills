@@ -9,6 +9,7 @@ Instead of starting every task from scratch, developers can equip their AI agent
 The project starts with **TI Processor SDK Linux for Sitara MPUs** and the **TI Processor SDK Documentation MCP server**. The repository is designed to grow as more TI teams and developers contribute skills for additional platforms and software ecosystems.
 
 - **Repository:** https://github.com/TexasInstruments/ti-agentic-skills
+- **Get started (Linux, no SDK needed):** [Set up the Linux SDK environment](#recommended-set-up-the-linux-sdk-environment)
 - **Skill catalog:** [docs/CATALOG.md](docs/CATALOG.md)
 - **Installation guide:** [docs/install.md](docs/install.md)
 - **Linux SDK overview, use cases and demo:** [docs/linux-sdk-guide.md](docs/linux-sdk-guide.md)
