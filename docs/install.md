@@ -12,9 +12,9 @@
 | Offline, one skill | `tools/install.sh --skill <name>` |
 | Claude Code plugin (whole category) | `/plugin install ti-linux-sdk-skills --marketplace TexasInstruments/ti-agentic-skills` |
 
-## setup-linux-sdk.sh (recommended for Linux SDK users)
+## setup-linux-sdk.sh (recommended for Linux, no SDK needed)
 
-The `setup-linux-sdk.sh` script at the repo root provides a one-command setup:
+The `setup-linux-sdk.sh` script at the repo root provides a one-command setup. `--sdk` is optional: without it the agent can find, download and install the SDK for you.
 
 ```bash
 git clone https://github.com/TexasInstruments/ti-agentic-skills

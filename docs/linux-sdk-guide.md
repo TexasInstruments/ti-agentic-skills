@@ -10,11 +10,11 @@ in the catalog ([CATALOG.md](CATALOG.md)).
 
 ## 1. Summary
 
-A customer installs a TI Processor SDK Linux and asks an AI coding assistant questions in plain
+A customer clones this repository, runs one setup script and asks an AI coding assistant questions in plain
 language ("my board is slow and hot", "load my firmware on the M4", "rebuild U-Boot and put it on an
 SD card"). The assistant answers from three sources of truth, not from memory:
 
-1. the customer's installed SDK (`Rules.make`, kernel device trees, boot images, manifest),
+1. the customer's installed SDK (`Rules.make`, kernel device trees, boot images, manifest), which the assistant can find, download and verify from ti.com when none is installed,
 2. the customer's live board over ssh (read-only checks first),
 3. TI's published documentation, searched on demand through the `ti-processor-sdk-docs` MCP server.
 
@@ -41,7 +41,7 @@ flowchart LR
         A4 --> A5[Bring-up delay,<br/>support ticket]
     end
     subgraph Tomorrow["With these skills"]
-        B1[New customer installs SDK] --> B2[setup-linux-sdk.sh installs skills<br/>and builds the fact sheet]
+        B1[New customer clones the repo] --> B2[setup-linux-sdk.sh installs skills;<br/>fact sheet once an SDK is installed]
         B2 --> B3[Asks the assistant in plain language]
         B3 --> B4[Assistant reads the SDK, the board<br/>and TI docs for that exact device]
         B4 --> B5[Correct commands,<br/>explicit about what it could not verify]
@@ -71,7 +71,7 @@ flowchart TB
         SDK["Installed SDK<br/>Rules.make, board-support/,<br/>manifest/, bin/, Makefile"]
         REPO["ti-agentic-skills<br/>(this repo, cloned)"]
     end
-    REPO -->|setup-linux-sdk.sh --workspace --sdk| WS
+    REPO -->|setup-linux-sdk.sh, --sdk optional| WS
     SDK -->|read at setup time| GEN["gen-sdk-facts.py"]
     GEN --> KB["Generated fact sheet<br/>.claude/target-platform/&lt;platform&gt;.md + .json"]
     subgraph WS["Workspace"]
@@ -127,10 +127,11 @@ remoteproc nodes and reserved memory because the device tree has none.
 | Area | Contents |
 |---|---|
 | `skills/ti-linux-sdk-skills/` | 19 task skills (table in section 4), each self-contained with its own `scripts/`, `references/`, `assets/` |
-| `shared/ti-linux-sdk-skills/` | Single source for files vendored into several skills: `ti-sdk-env.sh`, `gen-sdk-facts.py`, `dt-cores.sh`, `build-dtbo.sh`, `target-profile.yaml`, `mcp-usage.md`. Copied by `tools/sync_shared.py`; CI fails on drift |
+| `shared/ti-linux-sdk-skills/` | Single source for files vendored into several skills: `ti-sdk-env.sh`, `gen-sdk-facts.py`, `dt-cores.sh`, `build-dtbo.sh`, `sdk-downloads.py`, `target-profile.yaml`, `mcp-usage.md`, `workspace-CLAUDE.md`. Copied by `tools/sync_shared.py`; CI fails on drift |
 | `ti-sdk-env.sh` | Reads `Rules.make`; exports SOC, PLATFORM, ARCH, U-Boot machines, DTB prefix, toolchain, docs device key, KB paths |
 | `gen-sdk-facts.py` | Builds the fact sheet (stdlib Python, uses `cpp` and `dtc` when available) |
-| `setup-linux-sdk.sh` | Installs skills into `<workspace>/.claude/skills`, writes the profile, builds the fact sheet, writes `.mcp.json` |
+| `setup-linux-sdk.sh` | Installs skills into `<workspace>/.claude/skills` (default `~/ti-linux-workspace`), writes a workspace `CLAUDE.md`, the profile and `.mcp.json`; builds the fact sheet when an SDK is given or found |
+| `sdk-downloads.py` | Stdlib downloader vendored into `ti-linux-sdk-setup` and `ti-linux-first-boot`: approved TI hosts only, SHA-256 verified, never overwrites a file |
 | `mcp/processor-sdk-docs/` | The documentation MCP server (local stdio, no container, no port) |
 | `tools/validate.py` and `tools/sync_shared.py` | CI checks: skill structure, links, name rules, shared-file drift |
 
@@ -474,13 +475,13 @@ touching existing ones.
 ## 8. Demo script (about 12 minutes)
 
 Setup (before the room): clone the repo, run
-`./setup-linux-sdk.sh --workspace ~/demo --sdk <sdk>`, open `claude` in `~/demo`, approve the
+`./setup-linux-sdk.sh --workspace ~/demo --sdk <sdk>` (or without `--sdk` to show the download path), open `claude` in `~/demo`, approve the
 `ti-processor-sdk-docs` server when prompted, confirm the board is reachable by ssh.
 
 | Min | Say | Show |
 |---|---|---|
 | 0-1 | "Customer installed the SDK, nothing else." | `ls ~/demo/.claude`, the generated fact sheet header |
-| 1-3 | UC1: "I'm new, where do I start?" | Five questions, environment summary, cited doc path |
+| 1-3 | UC1: "I'm new, where do I start?" | Next-missing-input question, environment summary, cited doc path |
 | 3-5 | UC5: "Load my M4F firmware on this board." | The assistant corrects the premise from the device tree, offers the R5F |
 | 5-6 | UC6: "Run PRU code." | Stops cleanly; contrast with an AM62x workspace if available |
 | 6-8 | UC7: "The board feels slow and hot." | Live JSON snapshot, interpretation |
@@ -522,6 +523,7 @@ other releases.
 | `ti-linux-yocto-build`, `ti-linux-yocto-custom-dt` | Commands match TI docs and a local layer clone; no bitbake run; `.bbappend` syntax marked unverified |
 | `ti-linux-customize-clocks`, `ti-linux-resource-partition`, `ti-linux-boot-chain` | Facts checked against the SDK DTS, U-Boot source and docs; no change applied to a board |
 | `ti-linux-serial-console` | Added in this repository; not exercised against hardware in the lab runs above |
+| `ti-linux-first-boot`, SDK discovery and download, the SDK-free `setup-linux-sdk.sh` flow | Offline downloader tests (SHA-256, redirects, retries, cleanup), live AM62P release discovery, and headless Claude Code journeys for each kind of user. No real SD write, boot, full 5 GB download, installer run or install-then-hand-off was executed |
 | Fresh-agent natural-language trials | **Partial.** UC3, UC4, UC5, UC6 and a UC2 dry run were executed by an assistant session following the skills against the real SDK and board. The other scenarios were verified at skill, script and documentation level but not run as independent customer sessions |
 
 Next validation step: run the 15 scenarios as independent sessions per target SDK (starting with
