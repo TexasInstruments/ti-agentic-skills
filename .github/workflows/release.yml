@@ -32,7 +32,7 @@ jobs:
           test -d "skills/$category" || { echo "::error::no skills/$category for tag $GITHUB_REF_NAME"; exit 1; }
           test -f "registry/$category.yml" || { echo "::error::no registry/$category.yml"; exit 1; }
           tar -czf "${GITHUB_REF_NAME//\//-}.tar.gz" "skills/$category" "registry/$category.yml" LICENSE
-      - uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3  # v3.0.4
+      - uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5  # v3.1.1
         with:
           files: "*.tar.gz"
           generate_release_notes: true
